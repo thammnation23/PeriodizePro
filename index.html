@@ -1910,6 +1910,7 @@
   <div class="nav-tab active" onclick="switchTab('year')">Annual Plan</div>
   <div class="nav-tab" onclick="switchTab('month')">Month</div>
   <div class="nav-tab" onclick="switchTab('week')">Week</div>
+  <div class="nav-tab" onclick="switchTab('sessionDesign')">Session Design</div>
   <div class="nav-tab" onclick="switchTab('review')">Week Review</div>
   <div class="nav-tab" onclick="switchTab('matches')">Matches</div>
   <div class="nav-tab" onclick="switchTab('squad')">Squad</div>
@@ -1999,6 +2000,26 @@
     </div>
     <div id="weekTotals"></div>
     <div class="week-days" id="weekDays"></div>
+  </div>
+
+  <!-- ── SESSION DESIGN VIEW ── -->
+  <div id="view-sessionDesign" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap;gap:12px">
+      <div>
+        <h2 style="margin:0;font-family:'Anton',sans-serif;letter-spacing:2px;font-size:24px">SESSION DESIGN</h2>
+        <div style="font-size:11px;color:var(--text3);font-family:'Anton',sans-serif;letter-spacing:1px;margin-top:2px">Plan a session for any date · review &amp; print past sessions</div>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="shiftSessionDesignDate(-1)" title="Previous day">‹</button>
+        <label style="display:flex;flex-direction:column;gap:3px;font-family:'Anton',sans-serif;letter-spacing:1px;font-size:10px;color:var(--text3)">DATE
+          <input type="date" id="sessionDesignDate" onchange="renderSessionDesign()" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:6px 8px;font-family:'JetBrains Mono',monospace;font-size:12px">
+        </label>
+        <button class="btn btn-ghost btn-sm" onclick="shiftSessionDesignDate(1)" title="Next day">›</button>
+        <button class="btn btn-primary btn-sm" onclick="designSessionForCurrentDate()">✏️ Design / Edit</button>
+        <button class="btn btn-ghost btn-sm" onclick="printSessionDesign()" title="Open a printable session sheet (Save as PDF)">🖨 Print</button>
+      </div>
+    </div>
+    <div id="sessionDesignBody"></div>
   </div>
 
   <!-- ── WEEK REVIEW VIEW ── -->
@@ -3579,6 +3600,7 @@ function switchTab(tab) {
   if (tab === 'year')     renderYear();
   if (tab === 'month')    renderMonth();
   if (tab === 'week')     renderWeek();
+  if (tab === 'sessionDesign') renderSessionDesign();
   if (tab === 'squad')    renderSquad();
   if (tab === 'strength') renderStrength();
   if (tab === 'review')   renderWeekReview();
@@ -4835,6 +4857,264 @@ function exportWeekPDF() {
 }
 
 // ══════════════════════════════════════════════════════
+//  SESSION DESIGN  (date-keyed planner · review · print)
+// ══════════════════════════════════════════════════════
+// Current date shown on the Session Design page; defaults to today.
+function sessionDesignDate() {
+  const el = document.getElementById('sessionDesignDate');
+  if (el && !el.value) el.value = formatDate(new Date());
+  return el ? el.value : formatDate(new Date());
+}
+
+function shiftSessionDesignDate(delta) {
+  const el = document.getElementById('sessionDesignDate');
+  if (!el) return;
+  const base = el.value ? new Date(el.value + 'T12:00:00') : new Date();
+  base.setDate(base.getDate() + delta);
+  el.value = formatDate(base);
+  renderSessionDesign();
+}
+
+// Open the existing session editor for the shown date (reusing the proven
+// save-to-Supabase path). Edits the day's session if one exists, else creates.
+function designSessionForCurrentDate() {
+  const date = sessionDesignDate();
+  const existing = (state.sessions || []).filter(s => s.date === date);
+  if (existing.length) editSession(existing[0].id);
+  else openAddSessionOnDate(date);
+}
+
+function printSessionDesign() {
+  const date = sessionDesignDate();
+  if (!(state.sessions || []).some(s => s.date === date)) {
+    alert('No session on this date yet — click "Design / Edit" to create one first.');
+    return;
+  }
+  exportSessionPDF(date);
+}
+
+// Normalise a stored session into a flat model both the on-screen sheet and
+// the print sheet consume (so the two never diverge).
+function buildSessionSheetModel(s) {
+  const teamName = (state.settings?.team_name && state.settings.team_name !== '__other__')
+    ? state.settings.team_name : 'My Team';
+  const d = new Date(s.date + 'T12:00:00');
+  const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const dateFull = `${DOW[d.getDay()]}, ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  const weekNum = dateToWeekNum(s.date);
+
+  const mediaLabel = (mid) => {
+    const m = state.media.find(x => x.id === mid);
+    return m ? { title: m.title || 'Drill', url: m.url || m.dataUrl || '', id: m.id } : null;
+  };
+
+  const exercises = (s.exercises || []).map((ex, i) => {
+    const drill = ex.mediaId ? state.media.find(m => m.id === ex.mediaId) : null;
+    const url = drill ? (drill.url || drill.dataUrl || '') : (ex.url || '');
+    const source = drill ? (drill.title || 'Drill library') : (ex.urlTitle || (url ? 'Link' : ''));
+    const meta = (ex.setsReps && ex.duration) ? `${ex.setsReps} × ${ex.duration}'`
+               : (ex.setsReps || (ex.duration ? `${ex.duration}'` : ''));
+    return { n: i + 1, name: ex.name || drill?.title || 'Exercise', meta, url, source, mediaId: ex.mediaId || null };
+  });
+
+  let gdLabel = '';
+  if (s.gdMinus) gdLabel = `GD−${s.gdMinus}`;
+  else if (s.gdPlus) gdLabel = `GD+${s.gdPlus}`;
+
+  return {
+    id: s.id, teamName, dateFull, weekNum,
+    type: s.type || '', type2: s.type2 || '', typeColor: getTypeColor(s.type),
+    duration: s.duration || '', intensity: s.intensity || '',
+    principle: s.principle || '', complexity: s.complexity || '',
+    gdLabel, activation: s.activation || '', notes: s.notes || '',
+    metrics: {
+      td: parseInt(s.td) || 0, hsr: parseInt(s.hsr) || 0,
+      sd: parseInt(s.sd ?? s.sprint) || 0, ad: (parseInt(s.acc) || 0) + (parseInt(s.dec) || 0),
+    },
+    exercises,
+    warmups: (s.warmupMedia || []).map(mediaLabel).filter(Boolean),
+    sessionDrills: (s.sessionMedia || []).map(mediaLabel).filter(Boolean),
+    prePost: (s.prePost || []).map(p => ({ phase: p.phase || '', type: p.type || '', description: p.description || '', color: prePostTypeColor(p.type) })),
+    testing: (s.testing || []).map(t => ({ test: t.test || '', notes: t.notes || '' })),
+  };
+}
+
+// Render the session sheet. opt.forPrint picks a light, variable-free palette
+// (the print window has no CSS variables) and plain-text links.
+function sessionSheetHTML(m, opt) {
+  opt = opt || {};
+  const esc = escapeAttr;
+  const P = opt.forPrint
+    ? { card:'#ffffff', card2:'#f5f5f5', line:'#d9d9d9', ink:'#111', ink2:'#444', ink3:'#777', accent:'#f5901e' }
+    : { card:'var(--surface)', card2:'var(--surface2)', line:'var(--border)', ink:'var(--text)', ink2:'var(--text2)', ink3:'var(--text3)', accent:'var(--accent)' };
+  const radius = opt.forPrint ? '4px' : 'var(--radius)';
+  const ANTON = "font-family:'Anton',sans-serif;letter-spacing:1px";
+
+  const sectionTitle = (t) => `<div style="${ANTON};font-size:12px;color:${P.ink3};text-transform:uppercase;margin:14px 0 6px">${esc(t)}</div>`;
+
+  // Projected load tiles
+  const tile = (label, val) => `<div style="background:${P.card2};border:1px solid ${P.line};border-radius:${radius};padding:7px 10px;text-align:center">
+    <div style="${ANTON};font-size:9px;color:${P.ink3}">${esc(label)}</div>
+    <div style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;color:${P.ink}">${esc(String(val))}</div></div>`;
+
+  const metaChip = (label, val) => val ? `<div style="background:${P.card2};border:1px solid ${P.line};border-radius:${radius};padding:6px 10px">
+    <span style="${ANTON};font-size:9px;color:${P.ink3}">${esc(label)}</span>
+    <span style="color:${P.ink};font-size:13px;font-weight:600;margin-left:6px">${esc(String(val))}</span></div>` : '';
+
+  const linkText = (ex) => {
+    if (!ex.source && !ex.url) return `<span style="color:${P.ink3}">—</span>`;
+    if (opt.forPrint) return esc(ex.source || '') + (ex.url ? ` <span style="color:${P.ink3};font-size:9px">${esc(ex.url)}</span>` : '');
+    if (ex.mediaId) return `<span style="cursor:pointer;color:${P.accent}" onclick="openMediaDetail('${esc(ex.mediaId)}')">▶ ${esc(ex.source || 'Drill')}</span>`;
+    if (ex.url) return `<span style="cursor:pointer;color:${P.accent}" onclick="openUrlPlayer('${esc(ex.url)}','${esc(ex.name)}')">▶ ${esc(ex.source || 'Link')}</span>`;
+    return esc(ex.source || '');
+  };
+
+  // Header band
+  const typePills = [m.type, m.type2].filter(Boolean).map(t =>
+    `<span style="background:${getTypeColor(t)};color:#111;${ANTON};font-size:11px;padding:2px 9px;border-radius:3px">${esc(t)}</span>`).join(' ');
+
+  const loadRow = (m.metrics.td || m.metrics.hsr || m.metrics.sd || m.metrics.ad)
+    ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px">
+        ${tile('TD (m)', m.metrics.td)}${tile('HSR (m)', m.metrics.hsr)}${tile('Sprint (m)', m.metrics.sd)}${tile('Acc/Dec', m.metrics.ad)}
+      </div>` : '';
+
+  const metaRow = [
+    metaChip('Duration', m.duration ? m.duration + ' min' : ''),
+    metaChip('Intensity', m.intensity ? m.intensity + ' / 10' : ''),
+    metaChip('Principle', m.principle),
+    metaChip('Complexity', m.complexity),
+  ].filter(Boolean).join('');
+
+  // Exercise table
+  const exTable = m.exercises.length ? `
+    ${sectionTitle('Main Session')}
+    <div style="border:1px solid ${P.line};border-radius:${radius};overflow:hidden">
+      <div style="display:grid;grid-template-columns:34px 1fr 110px 1.1fr;gap:8px;padding:7px 10px;background:${P.card2};${ANTON};font-size:9px;color:${P.ink3};text-transform:uppercase">
+        <span>#</span><span>Exercise</span><span>Sets/Reps × Min</span><span>Source / Video</span>
+      </div>
+      ${m.exercises.map(ex => `<div style="display:grid;grid-template-columns:34px 1fr 110px 1.1fr;gap:8px;padding:8px 10px;border-top:1px solid ${P.line};font-size:12.5px;color:${P.ink};align-items:center">
+        <span style="font-family:'JetBrains Mono',monospace;color:${P.ink3}">${ex.n}</span>
+        <span style="font-weight:600">${esc(ex.name)}</span>
+        <span style="font-family:'JetBrains Mono',monospace;color:${P.ink2}">${esc(ex.meta || '—')}</span>
+        <span style="font-size:11.5px">${linkText(ex)}</span>
+      </div>`).join('')}
+    </div>` : '';
+
+  const mediaList = (title, arr) => arr.length ? `
+    ${sectionTitle(title)}
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${arr.map(x => opt.forPrint
+        ? `<span style="background:${P.card2};border:1px solid ${P.line};border-radius:${radius};padding:4px 9px;font-size:11.5px;color:${P.ink}">${esc(x.title)}${x.url ? ` · <span style="color:${P.ink3};font-size:9px">${esc(x.url)}</span>` : ''}</span>`
+        : `<span style="background:${P.card2};border:1px solid ${P.line};border-radius:${radius};padding:4px 9px;font-size:11.5px;color:${P.accent};cursor:pointer" onclick="openMediaDetail('${esc(x.id)}')">▶ ${esc(x.title)}</span>`).join('')}
+    </div>` : '';
+
+  const prePostBlock = m.prePost.length ? `
+    ${sectionTitle('Pre / Post Training')}
+    <div style="display:flex;flex-direction:column;gap:5px">
+      ${m.prePost.map(p => { const col = (opt.forPrint && String(p.color).startsWith('var(')) ? '#777' : p.color; return `<div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4">
+        <span style="background:${col}22;color:${col};${ANTON};font-size:9px;padding:2px 7px;border-radius:2px;white-space:nowrap">${p.phase ? esc(p.phase.toUpperCase()) + ' · ' : ''}${esc((p.type || '').toUpperCase())}</span>
+        ${p.description ? `<span style="color:${P.ink2};flex:1">${esc(p.description)}</span>` : ''}
+      </div>`; }).join('')}
+    </div>` : '';
+
+  const testingBlock = m.testing.length ? `
+    ${sectionTitle('Testing')}
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${m.testing.map(t => `<span style="background:${P.card2};border:1px solid ${P.line};border-radius:${radius};padding:4px 9px;font-size:11.5px;color:${P.ink}">${esc(t.test)}${t.notes ? ` · <span style="color:${P.ink3}">${esc(t.notes)}</span>` : ''}</span>`).join('')}
+    </div>` : '';
+
+  const textBlock = (title, txt) => txt ? `${sectionTitle(title)}<div style="font-size:12.5px;color:${P.ink2};line-height:1.5;white-space:pre-wrap">${esc(txt)}</div>` : '';
+
+  return `
+  <div style="background:${P.card};border:1px solid ${P.line};border-radius:${radius};padding:0;overflow:hidden">
+    <div style="background:${P.accent};color:#111;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+      <div style="${ANTON};font-size:17px">${esc(m.teamName)} — SESSION PLAN</div>
+      <div style="${ANTON};font-size:13px">WEEK ${m.weekNum}</div>
+    </div>
+    <div style="padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="font-size:13px;color:${P.ink2};font-weight:600">${esc(m.dateFull)}</div>
+        <div style="display:flex;gap:6px;align-items:center">${m.gdLabel ? `<span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${P.ink3}">${esc(m.gdLabel)}</span>` : ''}${typePills}</div>
+      </div>
+      ${metaRow ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${metaRow}</div>` : ''}
+      ${loadRow}
+      ${mediaList('Warm-up', m.warmups)}
+      ${exTable}
+      ${mediaList('Session Drills', m.sessionDrills)}
+      ${prePostBlock}
+      ${testingBlock}
+      ${textBlock('Activation', m.activation)}
+      ${textBlock('Notes', m.notes)}
+    </div>
+  </div>`;
+}
+
+function renderSessionDesign() {
+  const host = document.getElementById('sessionDesignBody');
+  if (!host) return;
+  const date = sessionDesignDate();
+  const sessions = (state.sessions || []).filter(s => s.date === date)
+    .sort((a, b) => (a.type || '').localeCompare(b.type || ''));
+
+  if (!sessions.length) {
+    const pretty = new Date(date + 'T12:00:00').toLocaleDateString('en', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    host.innerHTML = `<div style="text-align:center;padding:48px 20px;background:var(--surface);border:1px dashed var(--border);border-radius:var(--radius)">
+      <div style="font-family:'Anton',sans-serif;letter-spacing:1px;color:var(--text3);font-size:15px;margin-bottom:14px">No session designed for ${escapeAttr(pretty)}</div>
+      <button class="btn btn-primary" onclick="designSessionForCurrentDate()">✏️ Design this session</button>
+      <div style="color:var(--text3);font-size:11px;margin-top:10px">Use the date picker above to review a session from any other day.</div>
+    </div>`;
+    return;
+  }
+
+  host.innerHTML = sessions.map(s => {
+    const m = buildSessionSheetModel(s);
+    return `<div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+        <button class="btn btn-ghost btn-sm" onclick="editSession('${s.id}')">✏️ Edit this session</button>
+      </div>
+      ${sessionSheetHTML(m, { forPrint: false })}
+    </div>`;
+  }).join('') +
+  `<div style="text-align:center;margin-top:4px">
+     <button class="btn btn-ghost btn-sm" onclick="openAddSessionOnDate('${date}')">＋ Add another session on this date</button>
+   </div>`;
+}
+
+// Printable session sheet(s) for a date — self-contained window, Save as PDF.
+function exportSessionPDF(date) {
+  const sessions = (state.sessions || []).filter(s => s.date === date)
+    .sort((a, b) => (a.type || '').localeCompare(b.type || ''));
+  if (!sessions.length) return;
+  const sheets = sessions.map(s => sessionSheetHTML(buildSessionSheetModel(s), { forPrint: true }))
+    .join('<div style="height:14px"></div>');
+  const teamName = (state.settings?.team_name && state.settings.team_name !== '__other__') ? state.settings.team_name : 'My Team';
+
+  const html =
+`<!doctype html><html><head><meta charset="utf-8">
+<title>${escapeAttr(teamName)} — Session Plan ${escapeAttr(date)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+  @page { size: portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:Arial,Helvetica,sans-serif; color:#111; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .print-hint { text-align:center;font-family:Arial;font-size:12px;color:#555;padding:8px;margin-bottom:10px;background:#fff7e6;border:1px solid #f5c518;border-radius:6px; }
+  @media print { .print-hint { display:none; } }
+</style></head><body>
+<div class="print-hint">Press <b>Ctrl/Cmd + P</b> and choose "Save as PDF". (Enable "Background graphics" for colours.)</div>
+${sheets}
+<script>window.onload=function(){var go=function(){setTimeout(function(){window.print();},250);};if(document.fonts&&document.fonts.ready){document.fonts.ready.then(go);}else{setTimeout(go,600);}};<\/script>
+</body></html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) { alert('Please allow pop-ups for this site to export the PDF.'); return; }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+}
+
+// ══════════════════════════════════════════════════════
 //  MODALS
 // ══════════════════════════════════════════════════════
 function closeModal(id) {
@@ -5125,6 +5405,7 @@ async function saveSession() {
 
   closeModal('sessionModal');
   renderWeek();
+  if (document.getElementById('view-sessionDesign')?.classList.contains('active')) renderSessionDesign();
   await upsertSessionDB(session); // Supabase
 
   // Persist roster availability for this session
@@ -5141,6 +5422,7 @@ async function deleteSession() {
   state.sessions = state.sessions.filter(s => s.id !== id);
   closeModal('sessionModal');
   renderWeek();
+  if (document.getElementById('view-sessionDesign')?.classList.contains('active')) renderSessionDesign();
   await deleteSessionDB(id);
 }
 
