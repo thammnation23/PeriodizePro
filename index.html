@@ -1962,19 +1962,37 @@
   .sd-block-actions { display:flex; gap:6px; }
   .sd-icon-btn { background:transparent; border:none; color:#fff; cursor:pointer; font-size:14px; line-height:1; padding:2px 4px; opacity:.85; }
   .sd-icon-btn:hover { opacity:1; }
-  .sd-roster-grid { display:grid; grid-template-columns:repeat(8,1fr); gap:8px; }
-  @media (max-width:900px){ .sd-roster-grid{ grid-template-columns:repeat(4,1fr);} }
-  @media (max-width:520px){ .sd-roster-grid{ grid-template-columns:repeat(2,1fr);} }
-  .sd-roster-col .sd-label { color:var(--accent); }
-  /* pitch editor */
-  .sd-pitch-wrap { border:1px solid var(--border); border-radius:6px; overflow:hidden; background:#2f8f46; }
-  .sd-pitch-tools { display:flex; flex-wrap:wrap; gap:4px; padding:5px 6px; background:var(--surface3); border-bottom:1px solid var(--border); align-items:center; }
-  .sd-tool { border:1px solid var(--border); background:var(--surface2); color:var(--text2); border-radius:4px; padding:2px 7px; font-size:10px; cursor:pointer; font-family:'Anton',sans-serif; letter-spacing:.4px; display:inline-flex; align-items:center; gap:4px; }
-  .sd-tool:hover { color:var(--text); }
-  .sd-tool.active { outline:2px solid var(--accent); color:var(--text); }
-  .sd-tool-dot { width:11px; height:11px; border-radius:50%; display:inline-block; border:1px solid rgba(0,0,0,.35); }
-  .sd-pitch-svg { display:block; width:100%; touch-action:none; cursor:crosshair; }
-  .sd-token { cursor:grab; }
+  /* roster — drag & drop chips */
+  .sd-rgrid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; }
+  .sd-rgrid2 { display:grid; grid-template-columns:3fr 1fr; gap:8px; margin-top:8px; }
+  @media (max-width:900px){ .sd-rgrid{ grid-template-columns:repeat(4,1fr);} }
+  @media (max-width:520px){ .sd-rgrid{ grid-template-columns:repeat(2,1fr);} .sd-rgrid2{ grid-template-columns:1fr;} }
+  .sd-rcol { background:var(--surface3); border:1px solid var(--border); border-radius:6px; display:flex; flex-direction:column; min-height:110px; transition:border-color .1s, background .1s; }
+  .sd-rcol.over { border-color:var(--accent); background:rgba(0,212,255,.08); }
+  .sd-rcol-h { font-family:'Anton',sans-serif; letter-spacing:.8px; font-size:10px; color:#fff; background:#d4572a; padding:4px 8px; border-radius:5px 5px 0 0; display:flex; justify-content:space-between; align-items:center; }
+  .sd-rcol.out .sd-rcol-h { background:#111; }
+  .sd-rcol.pool .sd-rcol-h { background:var(--surface2); color:var(--text2); border-bottom:1px solid var(--border); }
+  .sd-rcol-body { padding:6px; display:flex; flex-direction:column; gap:4px; flex:1; }
+  .sd-rcol.pool .sd-rcol-body { flex-direction:row; flex-wrap:wrap; align-content:flex-start; }
+  .sd-rcol-empty { font-size:10px; color:var(--text3); text-align:center; padding:8px 2px; pointer-events:none; }
+  .sd-chip { display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--surface2); border:1px solid var(--border); border-radius:4px; padding:3px 3px 3px 7px; font-size:11px; color:var(--text); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .sd-chip:hover { border-color:var(--accent); }
+  .sd-chip-x { background:none; border:none; color:var(--text3); cursor:pointer; font-size:13px; line-height:1; padding:0 3px; }
+  .sd-chip-x:hover { color:var(--game); }
+  .sd-chip-src { opacity:.3; }
+  .sd-chip-ghost { position:fixed; z-index:100000; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.45); cursor:grabbing; opacity:.95; }
+  .sd-rcol.out .sd-chip { background:rgba(226,59,90,.16); }
+  .sd-add-name { margin-top:6px; }
+  /* diagram image slot */
+  .sd-img-slot { position:relative; border:2px dashed var(--border); border-radius:6px; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; color:var(--text3); font-size:11px; cursor:pointer; background:var(--surface3); outline:none; padding:12px; }
+  .sd-img-slot:hover, .sd-img-slot:focus, .sd-img-slot.drag { border-color:var(--accent); color:var(--text2); }
+  .sd-img-slot .sd-img-icon { font-size:22px; line-height:1; }
+  .sd-img-slot.has-img { border-style:solid; padding:0; min-height:0; cursor:default; background:#000; }
+  .sd-img-slot.has-img img { display:block; width:100%; height:auto; border-radius:4px; }
+  .sd-img-slot.busy { opacity:.6; pointer-events:none; }
+  .sd-img-actions { position:absolute; top:6px; right:6px; display:flex; gap:4px; }
+  .sd-img-actions button { background:rgba(0,0,0,.65); color:#fff; border:1px solid rgba(255,255,255,.25); border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer; font-family:'Anton',sans-serif; letter-spacing:.4px; }
+  .sd-img-actions button:hover { background:rgba(0,0,0,.85); }
 </style>
 </head>
 <body>
@@ -11719,19 +11737,14 @@ function renderDrillDesign() {
 // copies total time / objective / load onto that day's periodization session.
 
 const SD_POSITIONS = ['GK','CB','FB','CM','AM','W','FW','OTHER'];
-const SD_TOKEN_KINDS = {
-  a:    { fill:'#2f6fd0' },  // team A (blue)
-  b:    { fill:'#e8863a' },  // team B (orange)
-  gk:   { fill:'#f2c200' },  // goalkeeper
-  x:    { fill:'#c94f86' },  // third / neutral
-  ball: { fill:'#ffffff' },
-  cone: { fill:'#f4a81d' },
-};
 let sdCurrentDate = null;  // 'YYYY-MM-DD'
 let sdPlan = null;         // working copy of the open plan
 let sdSaveTimer = null;
-let sdTool = {};           // active pitch tool per block id
-let sdDrag = null;         // active drag (token move / arrow draw)
+// Diagram images live in their own table (session_plan_images) so plan rows
+// stay small; they're fetched only for the date being viewed.
+let sdImages = {};         // { date: { blockId: dataUrl } }
+let sdImagesLoaded = {};   // { date: true } once fetched
+const SD_IMG_MAX = 1600;   // longest edge (px) after downscaling
 
 function sdUid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(36).slice(2); }
 
@@ -11749,7 +11762,7 @@ async function loadSessionPlans() {
 }
 
 function sdEmptyBlock() {
-  return { id: sdUid(), title:'', timeEach:'', total:'', organization:'', space:'', coaching:'', instructions:'', diagram:{ tokens:[], arrows:[] } };
+  return { id: sdUid(), title:'', timeEach:'', total:'', organization:'', space:'', coaching:'', instructions:'' };
 }
 function sdEmptyPlan() {
   return {
@@ -11757,8 +11770,22 @@ function sdEmptyPlan() {
     objective: '',
     periodization: { attacking:'', defending:'' },
     blocks: [ sdEmptyBlock() ],
-    roster: { cols:{}, out:'' },
+    roster: sdEmptyRoster(),
   };
+}
+// Roster = ordered name lists per column. OTHER is the unsorted pool; OUT = unavailable.
+const SD_ROSTER_KEYS = ['GK','CB','FB','CM','AM','W','FW','OTHER','OUT'];
+function sdEmptyRoster() { const lists = {}; SD_ROSTER_KEYS.forEach(k => lists[k] = []); return { lists }; }
+function sdNormalizeRoster(r) {
+  const out = sdEmptyRoster();
+  if (!r || typeof r !== 'object') return out;
+  const split = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
+  if (r.lists && typeof r.lists === 'object') SD_ROSTER_KEYS.forEach(k => { out.lists[k] = split(r.lists[k]); });
+  else {  // legacy text format: { cols:{POS:'a\nb'}, out:'x' }
+    SD_ROSTER_KEYS.forEach(k => { if (k !== 'OUT') out.lists[k] = split((r.cols || {})[k]); });
+    out.lists.OUT = split(r.out);
+  }
+  return out;
 }
 // Normalise a stored plan so every field exists (forward-compatible).
 function sdNormalizePlan(d) {
@@ -11771,12 +11798,9 @@ function sdNormalizePlan(d) {
     p.blocks = d.blocks.map(b => ({
       id: b.id || sdUid(), title: b.title || '', timeEach: b.timeEach || '', total: b.total || '',
       organization: b.organization || '', space: b.space || '', coaching: b.coaching || '', instructions: b.instructions || '',
-      diagram: (b.diagram && typeof b.diagram === 'object')
-        ? { tokens: Array.isArray(b.diagram.tokens) ? b.diagram.tokens : [], arrows: Array.isArray(b.diagram.arrows) ? b.diagram.arrows : [] }
-        : { tokens:[], arrows:[] },
     }));
   }
-  if (d.roster && typeof d.roster === 'object') { p.roster.cols = d.roster.cols || {}; p.roster.out = d.roster.out || ''; }
+  p.roster = sdNormalizeRoster(d.roster);
   return p;
 }
 
@@ -11795,23 +11819,33 @@ function sdClassifyPosition(raw) {
   if (/mid/.test(p)) return 'CM';
   return 'OTHER';
 }
-function sdPrefillRosterFromSquad(plan) {
-  const cols = {}; SD_POSITIONS.forEach(k => cols[k] = []);
-  const out = [];
-  (state.players || []).forEach(pl => {
-    const nm = (pl.name || '').trim(); if (!nm) return;
-    if (pl.archived) return;              // left the squad — not on the sheet
-    cols[sdClassifyPosition(pl.position)].push(nm);
+// Prefill: active Squad players by position; anyone logged Out / RTP that day → OUT.
+function sdPrefillRosterFromSquad(plan, date) {
+  const roster = sdEmptyRoster();
+  const priority = { Out: 5, RTP: 4, Modified: 3, Recovery: 2, Full: 1 };
+  const status = new Map();
+  (state.playerLogs || []).filter(l => l.date === date).forEach(l => {
+    const prev = status.get(l.playerId);
+    if (!prev || (priority[l.status] || 0) > (priority[prev] || 0)) status.set(l.playerId, l.status);
   });
-  plan.roster.cols = {};
-  SD_POSITIONS.forEach(k => { if (cols[k].length) plan.roster.cols[k] = cols[k].join('\n'); });
-  plan.roster.out = out.join('\n');
+  (state.players || []).forEach(pl => {
+    const nm = (pl.name || '').trim(); if (!nm || pl.archived) return;   // archived = left the squad
+    const st = status.get(pl.id);
+    if (st === 'Out') roster.lists.OUT.push(nm);
+    else if (st === 'RTP') roster.lists.OUT.push(nm + ' (RTP)');
+    else roster.lists[sdClassifyPosition(pl.position)].push(nm);
+  });
+  plan.roster = roster;
+  sdSyncCountsFromRoster(plan);
 }
-// First open of a date: seed header from the Squad + that day's periodization session.
+// Header player counts follow the roster: GK column = goalkeepers; everyone else not OUT = field players.
+function sdSyncCountsFromRoster(plan) {
+  const L = plan.roster.lists;
+  plan.header.goalkeepers = String(L.GK.length);
+  plan.header.fieldPlayers = String(SD_ROSTER_KEYS.filter(k => k !== 'GK' && k !== 'OUT').reduce((s, k) => s + L[k].length, 0));
+}
+// First open of a date: seed MD + that day's periodization session values.
 function sdPrefillFromContext(plan, date) {
-  const active = (state.players || []).filter(p => !p.archived);
-  const gks = active.filter(p => sdClassifyPosition(p.position) === 'GK').length;
-  if (active.length) { plan.header.fieldPlayers = String(active.length - gks); plan.header.goalkeepers = String(gks); }
   try {
     const mp = (typeof mdParts === 'function') ? mdParts(date) : null;
     if (mp) plan.header.mdLabel = mp.onMatch ? 'MD' : (mp.next != null ? 'MD-' + mp.next : (mp.prev != null ? 'MD+' + mp.prev : ''));
@@ -11828,8 +11862,8 @@ function sdLoadDate(date) {
   sdCurrentDate = date;
   const rec = state.sessionPlans && state.sessionPlans[date];
   if (rec) sdPlan = sdNormalizePlan(rec.data);
-  else { sdPlan = sdEmptyPlan(); sdPrefillRosterFromSquad(sdPlan); sdPrefillFromContext(sdPlan, date); }
-  sdTool = {};
+  else { sdPlan = sdEmptyPlan(); sdPrefillRosterFromSquad(sdPlan, date); sdPrefillFromContext(sdPlan, date); }
+  sdLoadImages(date);
 }
 
 // ── Saving (debounced autosave on every edit) ──
@@ -11861,13 +11895,12 @@ function sdSetHeader(k, v) { sdPlan.header[k] = v; sdMarkDirty(); }
 function sdSetObjective(v) { sdPlan.objective = v; sdMarkDirty(); }
 function sdSetPeriod(k, v) { sdPlan.periodization[k] = v; sdMarkDirty(); }
 function sdSetBlock(id, k, v) { const b = sdPlan.blocks.find(x => x.id === id); if (b) { b[k] = v; sdMarkDirty(); } }
-function sdSetRoster(pos, v) { sdPlan.roster.cols[pos] = v; sdMarkDirty(); }
-function sdSetOut(v) { sdPlan.roster.out = v; sdMarkDirty(); }
 function sdAddBlock() { sdPlan.blocks.push(sdEmptyBlock()); sdMarkDirty(); renderSessionDesign(); }
 function sdRemoveBlock(id) {
   if (sdPlan.blocks.length <= 1) { alert('Keep at least one activity.'); return; }
   if (!confirm('Remove this activity?')) return;
   sdPlan.blocks = sdPlan.blocks.filter(b => b.id !== id); sdMarkDirty(); renderSessionDesign();
+  if (sdImages[sdCurrentDate]?.[id]) sdDeleteImage(id, true);
 }
 function sdMoveBlock(id, dir) {
   const a = sdPlan.blocks, i = a.findIndex(b => b.id === id), j = i + dir;
@@ -11875,9 +11908,78 @@ function sdMoveBlock(id, dir) {
   [a[i], a[j]] = [a[j], a[i]]; sdMarkDirty(); renderSessionDesign();
 }
 function sdReprefillRoster() {
-  if (!confirm('Replace the roster with names pulled from your Squad (grouped by position)?')) return;
-  sdPrefillRosterFromSquad(sdPlan); sdMarkDirty(); renderSessionDesign();
+  if (!confirm('Reset the roster from your Squad (by position, with anyone logged Out / RTP that day in OUT)?')) return;
+  sdPrefillRosterFromSquad(sdPlan, sdCurrentDate); sdRosterChanged(true);
 }
+
+// ── Roster drag & drop (pointer-based: works with mouse and touch) ──
+let sdChipDrag = null;
+function sdRosterChanged(countsAlreadySynced) {
+  if (!countsAlreadySynced) sdSyncCountsFromRoster(sdPlan);
+  // reflect the counts in the header inputs without a full re-render
+  ['fieldPlayers', 'goalkeepers'].forEach(k => {
+    const el = document.querySelector(`#sessionDesignContent input[oninput*="'${k}'"]`);
+    if (el) el.value = sdPlan.header[k];
+  });
+  sdMarkDirty();
+  const card = document.getElementById('sdRosterCard');
+  if (card) card.outerHTML = sdRosterHTML(sdPlan);
+}
+function sdRemoveChip(k, i) { sdPlan.roster.lists[k].splice(i, 1); sdRosterChanged(); }
+function sdAddRosterName(inp) {
+  const v = (inp.value || '').trim(); if (!v) return;
+  sdPlan.roster.lists.OTHER.push(v);
+  sdRosterChanged();
+  setTimeout(() => { const n = document.getElementById('sdAddName'); if (n) n.focus(); }, 0);
+}
+function sdChipDown(e, k, i) {
+  if (e.button != null && e.button !== 0) return;
+  const chip = e.currentTarget, r = chip.getBoundingClientRect();
+  sdChipDrag = { k, i, chip, sx: e.clientX, sy: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, ghost: null };
+  e.preventDefault();
+}
+function sdChipTarget(e, d) {
+  if (d && d.ghost) d.ghost.style.display = 'none';   // so elementFromPoint sees what's under the ghost
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (d && d.ghost) d.ghost.style.display = '';
+  const col = el && el.closest && el.closest('.sd-rcol'); if (!col) return null;
+  const chip = el.closest('.sd-chip');
+  let idx = null;
+  if (chip && chip.dataset.rcol === col.dataset.rcol) {
+    const r = chip.getBoundingClientRect();
+    const after = col.classList.contains('pool') ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+    idx = +chip.dataset.ridx + (after ? 1 : 0);
+  }
+  return { col, key: col.dataset.rcol, idx };
+}
+function sdChipMove(e) {
+  const d = sdChipDrag; if (!d) return;
+  if (!d.ghost) {
+    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;   // still a click
+    d.ghost = d.chip.cloneNode(true); d.ghost.classList.add('sd-chip-ghost'); d.ghost.style.width = d.w + 'px';
+    document.body.appendChild(d.ghost); d.chip.classList.add('sd-chip-src');
+  }
+  d.ghost.style.left = (e.clientX - d.dx) + 'px'; d.ghost.style.top = (e.clientY - d.dy) + 'px';
+  document.querySelectorAll('.sd-rcol.over').forEach(c => c.classList.remove('over'));
+  const t = sdChipTarget(e, d); if (t) t.col.classList.add('over');
+}
+function sdChipEnd(e, cancelled) {
+  const d = sdChipDrag; if (!d) return; sdChipDrag = null;
+  document.querySelectorAll('.sd-rcol.over').forEach(c => c.classList.remove('over'));
+  if (!d.ghost) return;                         // a click, not a drag
+  const t = cancelled ? null : sdChipTarget(e, d);
+  d.ghost.remove(); d.chip.classList.remove('sd-chip-src');
+  if (!t) return;
+  const L = sdPlan.roster.lists;
+  const [name] = L[d.k].splice(d.i, 1);
+  let idx = t.idx == null ? L[t.key].length : t.idx;
+  if (t.key === d.k && t.idx != null && t.idx > d.i) idx -= 1;   // account for the removal
+  L[t.key].splice(idx, 0, name);
+  sdRosterChanged();
+}
+document.addEventListener('pointermove', sdChipMove);
+document.addEventListener('pointerup', e => sdChipEnd(e, false));
+document.addEventListener('pointercancel', e => sdChipEnd(e, true));
 
 // ── Date navigation ──
 async function sdChangeDate(date) {
@@ -11903,136 +12005,122 @@ function sdRenderPrevPlans() {
   }).join('');
 }
 
-// ── Pitch editor ──
-function sdPitchLinesSVG() {
-  const L = 'stroke="#eaf3ea" stroke-width="0.45" fill="none"';
-  return `<rect x="0" y="0" width="100" height="64" fill="#2f8f46"/>
-    <rect x="0" y="0" width="100" height="64" fill="url(#sdstripe)" opacity="0.35"/>
-    <rect x="0.8" y="0.8" width="98.4" height="62.4" ${L}/>
-    <line x1="50" y1="0.8" x2="50" y2="63.2" ${L}/>
-    <circle cx="50" cy="32" r="8" ${L}/><circle cx="50" cy="32" r="0.6" fill="#eaf3ea"/>
-    <rect x="0.8" y="18" width="13" height="28" ${L}/><rect x="0.8" y="25" width="5" height="14" ${L}/>
-    <rect x="86.2" y="18" width="13" height="28" ${L}/><rect x="94.2" y="25" width="5" height="14" ${L}/>
-    <circle cx="10" cy="32" r="0.5" fill="#eaf3ea"/><circle cx="90" cy="32" r="0.5" fill="#eaf3ea"/>`;
+// ── Diagram images (one per activity block) ──
+// Upload by click, drag & drop, or paste (hover a block's slot and ⌘V / Ctrl+V).
+// Images are downscaled in the browser, then stored as data URLs in
+// session_plan_images keyed by (user, date, block id).
+let sdHoverBlock = null;   // block id whose image slot the mouse is over (paste target)
+
+async function sdLoadImages(date) {
+  if (!date || sdImagesLoaded[date] || !sb || !currentUser) return;
+  try {
+    const { data, error } = await sb.from('session_plan_images').select('block_id,image')
+      .eq('user_id', currentUser.id).eq('date', date);
+    if (error) throw error;
+    const m = {}; (data || []).forEach(r => { m[r.block_id] = r.image; });
+    sdImages[date] = m; sdImagesLoaded[date] = true;
+    if (date === sdCurrentDate) sdRefreshImageSlots();
+  } catch (e) { console.warn('session plan images load failed:', e.message); }
 }
-function sdPitchDefs(mid) {
-  return `<defs>
-    <pattern id="sdstripe" width="10" height="64" patternUnits="userSpaceOnUse"><rect width="5" height="64" fill="#3a9c52"/></pattern>
-    <marker id="${mid}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#111"/></marker>
-  </defs>`;
+function sdImageSlotHTML(bid) {
+  const img = sdImages[sdCurrentDate] && sdImages[sdCurrentDate][bid];
+  const common = `id="sdimg-${bid}" tabindex="0" onmouseenter="sdHoverBlock='${bid}'" onmouseleave="if(sdHoverBlock==='${bid}')sdHoverBlock=null" ondragover="sdDragOver(event)" ondragleave="this.classList.remove('drag')" ondrop="sdDropImage(event,'${bid}')"`;
+  if (img) return `<div class="sd-img-slot has-img" ${common}>
+      <img src="${img}" alt="Diagram">
+      <div class="sd-img-actions"><button type="button" onclick="sdPickImage('${bid}')">Replace</button><button type="button" onclick="sdDeleteImage('${bid}')">Remove</button></div>
+    </div>`;
+  const loading = currentUser && !sdImagesLoaded[sdCurrentDate];
+  return `<div class="sd-img-slot" ${common} onclick="sdPickImage('${bid}')">
+      <span class="sd-img-icon">🖼</span>
+      <b style="color:var(--text2)">${loading ? 'Loading…' : 'Add diagram image'}</b>
+      <span>Click to upload · drag &amp; drop · or hover here and paste (⌘V)</span>
+    </div>`;
 }
-function sdTokenSVG(tk) {
-  const k = SD_TOKEN_KINDS[tk.kind] || SD_TOKEN_KINDS.a;
-  const x = +tk.x, y = +tk.y;
-  if (tk.kind === 'cone') return `<g class="sd-token" data-tid="${tk.id}"><polygon points="${x},${y - 2} ${x - 1.7},${y + 1.6} ${x + 1.7},${y + 1.6}" fill="${k.fill}" stroke="#7a4e00" stroke-width="0.3"/></g>`;
-  if (tk.kind === 'ball') return `<g class="sd-token" data-tid="${tk.id}"><circle cx="${x}" cy="${y}" r="1.3" fill="#fff" stroke="#111" stroke-width="0.35"/></g>`;
-  return `<g class="sd-token" data-tid="${tk.id}"><circle cx="${x}" cy="${y}" r="2.2" fill="${k.fill}" stroke="#0a0a0a" stroke-width="0.35"/><circle cx="${x - 0.6}" cy="${y - 0.7}" r="0.7" fill="#fff" opacity="0.35"/></g>`;
+function sdRefreshImageSlot(bid) {
+  const slot = document.getElementById('sdimg-' + bid);
+  if (slot) slot.outerHTML = sdImageSlotHTML(bid);
 }
-function sdArrowsSVG(b, mid) {
-  return b.diagram.arrows.map(a => `<line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#111" stroke-width="0.7" stroke-dasharray="${a.dashed ? '1.6,1.1' : 'none'}" marker-end="url(#${mid})"/>`).join('');
+function sdRefreshImageSlots() { ((sdPlan && sdPlan.blocks) || []).forEach(b => sdRefreshImageSlot(b.id)); }
+
+function sdPickImage(bid) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) sdSetImageFile(bid, f); };
+  inp.click();
 }
-function sdRenderPitch(b) {
-  const bid = b.id, tool = sdTool[bid] || 'select';
-  const btn = (t, label, dot) => `<button type="button" class="sd-tool${tool === t ? ' active' : ''}" data-tool="${t}" onclick="sdSetTool('${bid}','${t}')">${dot ? `<span class="sd-tool-dot" style="background:${dot}"></span>` : ''}${label}</button>`;
-  const mid = 'sdarw-' + bid;
-  return `<div class="sd-pitch-wrap">
-    <div class="sd-pitch-tools">
-      ${btn('select', '✥ Move')}
-      ${btn('a', 'Team', SD_TOKEN_KINDS.a.fill)}
-      ${btn('b', 'Team', SD_TOKEN_KINDS.b.fill)}
-      ${btn('gk', 'GK', SD_TOKEN_KINDS.gk.fill)}
-      ${btn('x', 'Neutral', SD_TOKEN_KINDS.x.fill)}
-      ${btn('ball', 'Ball', '#ffffff')}
-      ${btn('cone', 'Cone', SD_TOKEN_KINDS.cone.fill)}
-      ${btn('arrow', '➜ Run')}
-      ${btn('pass', '⇢ Pass')}
-      ${btn('delete', '✕ Delete')}
-      <button type="button" class="sd-tool" onclick="sdClearPitch('${bid}')" style="margin-left:auto">Clear</button>
-    </div>
-    <svg class="sd-pitch-svg" viewBox="0 0 100 64" id="sdpitch-${bid}" onpointerdown="sdPitchDown(event,'${bid}')">
-      ${sdPitchDefs(mid)}${sdPitchLinesSVG()}
-      <g id="sdlayer-${bid}">${sdArrowsSVG(b, mid)}${b.diagram.tokens.map(sdTokenSVG).join('')}</g>
-    </svg>
-  </div>`;
+function sdDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag'); }
+function sdDropImage(e, bid) {
+  e.preventDefault(); e.currentTarget.classList.remove('drag');
+  const f = [...((e.dataTransfer && e.dataTransfer.files) || [])].find(x => x.type.startsWith('image/'));
+  if (f) sdSetImageFile(bid, f); else alert('Drop an image file (PNG / JPG).');
 }
-function sdRedrawPitch(bid) {
-  const layer = document.getElementById('sdlayer-' + bid);
-  const b = sdPlan && sdPlan.blocks.find(x => x.id === bid);
-  if (layer && b) layer.innerHTML = sdArrowsSVG(b, 'sdarw-' + bid) + b.diagram.tokens.map(sdTokenSVG).join('');
+document.addEventListener('paste', e => {
+  const view = document.getElementById('view-sessiondesign');
+  if (!view || !view.classList.contains('active') || !sdPlan) return;
+  const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+  const imgItem = items.find(it => it.kind === 'file' && it.type.startsWith('image/'));
+  if (!imgItem) return;                                    // ordinary text paste
+  const ae = document.activeElement;
+  const typing = ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT');
+  if (typing && items.some(it => it.type === 'text/plain') && !sdHoverBlock) return;  // let text paste through
+  const focusedSlot = ae && ae.closest && ae.closest('.sd-img-slot');
+  let bid = sdHoverBlock || (focusedSlot ? focusedSlot.id.replace('sdimg-', '') : null);
+  if (!bid) { const empty = sdPlan.blocks.find(b => !(sdImages[sdCurrentDate] || {})[b.id]); bid = empty ? empty.id : null; }
+  if (!bid) return;
+  e.preventDefault();
+  sdSetImageFile(bid, imgItem.getAsFile());
+});
+
+function sdReadAsDataURL(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+function sdLoadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that image')); i.src = src; }); }
+// Downscale to SD_IMG_MAX on the longest edge and re-encode as JPEG; keep the
+// original only when it's already small and smaller than the re-encode.
+async function sdDownscale(file) {
+  const src = await sdReadAsDataURL(file);
+  const img = await sdLoadImg(src);
+  const scale = Math.min(1, SD_IMG_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+  const jpg = c.toDataURL('image/jpeg', 0.85);
+  return (scale === 1 && src.length < jpg.length && src.length < 900000) ? src : jpg;
 }
-function sdSetTool(bid, t) {
-  sdTool[bid] = t;
-  const svg = document.getElementById('sdpitch-' + bid); if (!svg) return;
-  svg.closest('.sd-pitch-wrap').querySelectorAll('.sd-tool[data-tool]').forEach(el => el.classList.toggle('active', el.dataset.tool === t));
-}
-function sdClearPitch(bid) {
-  const b = sdPlan.blocks.find(x => x.id === bid); if (!b) return;
-  if (!confirm('Clear this diagram?')) return;
-  b.diagram = { tokens:[], arrows:[] }; sdRedrawPitch(bid); sdMarkDirty();
-}
-function sdSvgPoint(svg, evt) {
-  const r = svg.getBoundingClientRect();
-  return { x: Math.max(0, Math.min(100, (evt.clientX - r.left) / r.width * 100)),
-           y: Math.max(0, Math.min(64, (evt.clientY - r.top) / r.height * 64)) };
-}
-function sdPitchDown(evt, bid) {
-  const svg = document.getElementById('sdpitch-' + bid);
-  const b = sdPlan && sdPlan.blocks.find(x => x.id === bid);
-  if (!svg || !b) return;
-  evt.preventDefault();
-  const tool = sdTool[bid] || 'select';
-  const pt = sdSvgPoint(svg, evt);
-  const hit = evt.target.closest && evt.target.closest('.sd-token');
-  if (hit) {
-    const tid = hit.getAttribute('data-tid');
-    if (tool === 'delete') { b.diagram.tokens = b.diagram.tokens.filter(t => t.id !== tid); sdRedrawPitch(bid); sdMarkDirty(); return; }
-    const tk = b.diagram.tokens.find(t => t.id === tid);
-    if (tk) sdDrag = { type:'token', bid, tk, svg, moved:false };
-    return;
-  }
-  if (tool === 'delete') {
-    // delete the nearest arrow to the click, if close enough
-    let best = null, bestD = 2.2;
-    b.diagram.arrows.forEach(a => { const d = sdPointSegDist(pt, a); if (d < bestD) { bestD = d; best = a; } });
-    if (best) { b.diagram.arrows = b.diagram.arrows.filter(a => a !== best); sdRedrawPitch(bid); sdMarkDirty(); }
-    return;
-  }
-  if (tool === 'arrow' || tool === 'pass') {
-    const a = { id: sdUid(), x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, dashed: tool === 'pass' };
-    b.diagram.arrows.push(a);
-    sdDrag = { type:'arrow', bid, a, svg };
-    sdRedrawPitch(bid);
-    return;
-  }
-  if (SD_TOKEN_KINDS[tool]) {
-    b.diagram.tokens.push({ id: sdUid(), kind: tool, x: +pt.x.toFixed(2), y: +pt.y.toFixed(2) });
-    sdRedrawPitch(bid); sdMarkDirty();
+async function sdSetImageFile(bid, file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) { alert('Please choose an image file (PNG / JPG).'); return; }
+  if (!currentUser || !sb) { alert('Sign in to upload images.'); return; }
+  const date = sdCurrentDate;
+  const slot = document.getElementById('sdimg-' + bid); if (slot) slot.classList.add('busy');
+  sdSetSaveState('UPLOADING…');
+  try {
+    const dataUrl = await sdDownscale(file);
+    // Make sure the plan itself is saved, so an image never exists without its plan.
+    if (date === sdCurrentDate && (sdSaveTimer || !state.sessionPlans[date])) await sdSave();
+    setSyncStatus('syncing');
+    const { error } = await sb.from('session_plan_images').upsert(
+      { user_id: currentUser.id, date, block_id: bid, image: dataUrl, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,date,block_id' });
+    if (error) throw error;
+    (sdImages[date] = sdImages[date] || {})[bid] = dataUrl;
+    setSyncStatus('ok');
+    if (date === sdCurrentDate) { sdSetSaveState('✓ SAVED'); sdRefreshImageSlot(bid); }
+  } catch (e) {
+    setSyncStatus('error'); sdSetSaveState('UPLOAD FAILED'); console.error('diagram upload', e);
+    alert('Image upload failed: ' + (e.message || e));
+    const s = document.getElementById('sdimg-' + bid); if (s) s.classList.remove('busy');
   }
 }
-function sdPointSegDist(p, a) {
-  const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L2 = dx * dx + dy * dy;
-  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x1) * dx + (p.y - a.y1) * dy) / L2)) : 0;
-  return Math.hypot(p.x - (a.x1 + t * dx), p.y - (a.y1 + t * dy));
+async function sdDeleteImage(bid, silent) {
+  const date = sdCurrentDate;
+  if (!silent && !confirm('Remove this diagram image?')) return;
+  if (!currentUser || !sb) return;
+  setSyncStatus('syncing');
+  const { error } = await sb.from('session_plan_images').delete()
+    .eq('user_id', currentUser.id).eq('date', date).eq('block_id', bid);
+  if (error) { setSyncStatus('error'); if (!silent) alert('Remove failed: ' + error.message); return; }
+  if (sdImages[date]) delete sdImages[date][bid];
+  setSyncStatus('ok');
+  if (date === sdCurrentDate) sdRefreshImageSlot(bid);
 }
-function sdPitchMove(evt) {
-  if (!sdDrag) return;
-  const pt = sdSvgPoint(sdDrag.svg, evt);
-  if (sdDrag.type === 'token') { sdDrag.tk.x = +pt.x.toFixed(2); sdDrag.tk.y = +pt.y.toFixed(2); sdDrag.moved = true; }
-  else { sdDrag.a.x2 = +pt.x.toFixed(2); sdDrag.a.y2 = +pt.y.toFixed(2); }
-  sdRedrawPitch(sdDrag.bid);
-}
-function sdPitchUp() {
-  if (!sdDrag) return;
-  const d = sdDrag; sdDrag = null;
-  if (d.type === 'arrow') {
-    const b = sdPlan.blocks.find(x => x.id === d.bid);
-    if (b && Math.hypot(d.a.x2 - d.a.x1, d.a.y2 - d.a.y1) < 1.5) { b.diagram.arrows = b.diagram.arrows.filter(x => x.id !== d.a.id); sdRedrawPitch(d.bid); return; }
-    sdMarkDirty();
-  } else if (d.moved) sdMarkDirty();
-}
-document.addEventListener('pointermove', sdPitchMove);
-document.addEventListener('pointerup', sdPitchUp);
-document.addEventListener('pointercancel', sdPitchUp);
 
 // ── Page render ──
 function sdBlockHTML(b) {
@@ -12057,20 +12145,29 @@ function sdBlockHTML(b) {
       </div>
       <div><label class="sd-label">Key principles / coaching points</label>${area('coaching', 'What players should solve…')}</div>
       <div><label class="sd-label">Instructions</label>${area('instructions', 'Rules, starts, scoring…')}</div>
-      <div><label class="sd-label">Diagram</label>${sdRenderPitch(b)}</div>
+      <div><label class="sd-label">Diagram</label>${sdImageSlotHTML(b.id)}</div>
     </div>
   </div>`;
 }
 function sdRosterHTML(p) {
-  const cols = SD_POSITIONS.map(pos => `<div class="sd-roster-col">
-      <label class="sd-label" ${pos === 'OTHER' ? 'title="Squad players with no position set — move them into the right column"' : ''}>${pos === 'OTHER' ? 'UNSORTED' : pos}</label>
-      <textarea class="sd-area sd-mini" rows="6" placeholder="one per line" oninput="sdSetRoster('${pos}',this.value)">${escapeAttr(p.roster.cols[pos] || '')}</textarea>
-    </div>`).join('');
-  return `<div class="sd-card">
-    <h3 class="sd-card-h">ROSTER <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="sdReprefillRoster()" title="Re-pull active Squad players, grouped by position">↻ Prefill from Squad</button></h3>
-    <div class="sd-roster-grid">${cols}</div>
-    <div style="margin-top:10px"><label class="sd-label">Out / unavailable</label>
-      <textarea class="sd-area sd-mini" rows="2" placeholder="injured / unavailable…" oninput="sdSetOut(this.value)">${escapeAttr(p.roster.out || '')}</textarea></div>
+  const L = p.roster.lists;
+  const col = (k, label, cls, emptyTxt, extra) => `<div class="sd-rcol ${cls || ''}" data-rcol="${k}">
+      <div class="sd-rcol-h"><span>${label}</span><span>${L[k].length || ''}</span></div>
+      <div class="sd-rcol-body">${L[k].length ? L[k].map((n, i) =>
+        `<div class="sd-chip" data-rcol="${k}" data-ridx="${i}" onpointerdown="sdChipDown(event,'${k}',${i})" title="Drag to move">
+          <span>${escapeAttr(n)}</span><button type="button" class="sd-chip-x" title="Remove from sheet" onpointerdown="event.stopPropagation()" onclick="sdRemoveChip('${k}',${i})">×</button></div>`).join('')
+        : `<div class="sd-rcol-empty">${emptyTxt}</div>`}</div>${extra || ''}
+    </div>`;
+  const gk = L.GK.length, field = SD_ROSTER_KEYS.filter(k => k !== 'GK' && k !== 'OUT').reduce((s, k) => s + L[k].length, 0);
+  const addName = `<div style="padding:0 6px 6px"><input id="sdAddName" class="sd-input sd-mini sd-add-name" placeholder="+ Add a name (trialist, academy…) and press Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();sdAddRosterName(this);}"></div>`;
+  return `<div class="sd-card" id="sdRosterCard">
+    <h3 class="sd-card-h">ROSTER <span style="font-family:Arial;letter-spacing:0;font-size:10px;color:var(--text3)">· drag names between columns · ${field} field / ${gk} GK${L.OUT.length ? ' / ' + L.OUT.length + ' out' : ''}</span>
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="sdReprefillRoster()" title="Reset from your Squad: by position, with anyone logged Out / RTP that day in OUT">↻ Reset from Squad</button></h3>
+    <div class="sd-rgrid">${['GK','CB','FB','CM','AM','W','FW'].map(k => col(k, k, '', 'drop here')).join('')}</div>
+    <div class="sd-rgrid2">
+      ${col('OTHER', 'UNSORTED · no position set', 'pool', 'Everyone is placed ✓', addName)}
+      ${col('OUT', 'OUT', 'out', 'drop unavailable players here')}
+    </div>
   </div>`;
 }
 function renderSessionDesign() {
@@ -12110,7 +12207,7 @@ function renderSessionDesign() {
       </div>
     </div>
     <div class="sd-card" style="margin-top:14px">
-      <h3 class="sd-card-h">ACTIVITIES <span style="font-family:Arial;letter-spacing:0;font-size:10px;color:var(--text3)">· pick a tool, then click the pitch · drag to move · Run / Pass = drag to draw</span>
+      <h3 class="sd-card-h">ACTIVITIES <span style="font-family:Arial;letter-spacing:0;font-size:10px;color:var(--text3)">· add each diagram as an image — click to upload, drag &amp; drop, or hover a slot and paste a screenshot</span>
         <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="sdAddBlock()">＋ Add activity</button></h3>
       <div class="sd-blocks">${p.blocks.map(sdBlockHTML).join('')}</div>
     </div>
@@ -12152,20 +12249,21 @@ async function sdPushToSummary() {
 }
 
 // ── Print sheet (mirrors the paper template) ──
-function sdPrint() {
+async function sdPrint() {
   if (!sdPlan || !sdCurrentDate) return;
+  // Open the window synchronously (inside the click) so pop-up blockers allow it.
+  const w = window.open('', '_blank');
+  if (!w) { alert('Allow pop-ups to print the session plan.'); return; }
+  w.document.open(); w.document.write('<p style="font-family:Arial;padding:20px">Preparing session sheet…</p>');
   if (sdSaveTimer) sdSave();
+  if (currentUser && !sdImagesLoaded[sdCurrentDate]) await sdLoadImages(sdCurrentDate);
+  const imgs = sdImages[sdCurrentDate] || {};
   const p = sdPlan, H = p.header;
   const esc = s => escapeAttr(String(s || ''));
   const nl = s => esc(s).replace(/\n/g, '<br>');
   const [yy, mm, dd] = sdCurrentDate.split('-');
   const dateStr = `${mm}.${dd}.${yy.slice(2)}`;
   const team = (state.settings?.team_name && state.settings.team_name !== '__other__') ? state.settings.team_name : '';
-  const pitch = b => {
-    const mid = 'pa' + String(b.id).replace(/[^a-z0-9]/gi, '');
-    return `<svg viewBox="0 0 100 64" class="pitch">${sdPitchDefs(mid)}${sdPitchLinesSVG()}${sdArrowsSVG(b, mid)}${b.diagram.tokens.map(sdTokenSVG).join('')}</svg>`;
-  };
-  const hasDiagram = b => b.diagram.tokens.length || b.diagram.arrows.length;
   const block = b => `<div class="blk">
       <div class="bar">${esc(b.title || 'ACTIVITY').toUpperCase()}</div>
       <table class="meta"><tr>
@@ -12173,11 +12271,13 @@ function sdPrint() {
         <th>ORG</th><td>${esc(b.organization)}</td><th>SPACE</th><td>${esc(b.space)}</td></tr></table>
       ${b.coaching ? `<div class="sub">KEY PRINCIPLES / COACHING POINTS</div><div class="txt">${nl(b.coaching)}</div>` : ''}
       ${b.instructions ? `<div class="sub">INSTRUCTIONS</div><div class="txt">${nl(b.instructions)}</div>` : ''}
-      ${hasDiagram(b) ? pitch(b) : ''}
+      ${imgs[b.id] ? `<img class="pitch" src="${imgs[b.id]}" alt="">` : ''}
     </div>`;
-  const rosterCols = SD_POSITIONS.filter(k => (p.roster.cols[k] || '').trim());
-  const roster = rosterCols.length || (p.roster.out || '').trim() ? `<table class="roster"><tr>${rosterCols.map(k => `<th>${k}</th>`).join('')}${(p.roster.out || '').trim() ? '<th class="out">OUT</th>' : ''}</tr>
-      <tr>${rosterCols.map(k => `<td>${nl(p.roster.cols[k])}</td>`).join('')}${(p.roster.out || '').trim() ? `<td class="outc">${nl(p.roster.out)}</td>` : ''}</tr></table>
+  const RL = p.roster.lists;
+  const rosterCols = SD_POSITIONS.filter(k => RL[k].length);
+  const names = k => RL[k].map(esc).join('<br>');
+  const roster = rosterCols.length || RL.OUT.length ? `<table class="roster"><tr>${rosterCols.map(k => `<th>${k}</th>`).join('')}${RL.OUT.length ? '<th class="out">OUT</th>' : ''}</tr>
+      <tr>${rosterCols.map(k => `<td>${names(k)}</td>`).join('')}${RL.OUT.length ? `<td class="outc">${names('OUT')}</td>` : ''}</tr></table>
       <div class="count">${esc(H.fieldPlayers || '—')} FIELD PLAYERS / ${esc(H.goalkeepers || '—')} GKS</div>` : '';
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Session Plan ${dateStr}</title>
   <style>
@@ -12200,7 +12300,7 @@ function sdPrint() {
     .meta { margin:-1px 0 0; } .meta th, .meta td { font-size:8.5px; border-left:none; border-right:none; }
     .sub { background:#f6d4c6; font-size:8px; font-weight:bold; letter-spacing:.4px; padding:2px 6px; text-align:center; }
     .txt { padding:4px 7px; font-size:9.5px; line-height:1.35; text-transform:uppercase; }
-    .pitch { display:block; width:100%; height:auto; border-top:1px solid #333; }
+    .pitch { display:block; width:100%; height:auto; max-height:3.2in; object-fit:contain; border-top:1px solid #333; background:#fff; }
     .roster { margin-top:6px; } .roster th { background:#d4572a; color:#fff; text-align:center; }
     .roster td { font-size:9px; text-align:center; line-height:1.4; text-transform:uppercase; }
     .roster th.out { background:#111; } .roster td.outc { background:#f4c2c2; }
@@ -12223,8 +12323,6 @@ function sdPrint() {
   <div class="grid">${p.blocks.map(block).join('')}</div>
   ${roster}
   </body></html>`;
-  const w = window.open('', '_blank');
-  if (!w) { alert('Allow pop-ups to print the session plan.'); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }
 
