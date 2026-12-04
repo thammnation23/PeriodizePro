@@ -2031,10 +2031,8 @@
       <div class="sync-dot" id="syncDot" title="Sync status"></div>
       <span style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace" id="syncLabel">synced</span>
     </div>
-    <select class="season-select" id="seasonSelect">
-      <option value="2024-25">2024 / 25</option>
-      <option value="2025-26" selected>2025 / 26</option>
-      <option value="2026-27">2026 / 27</option>
+    <select class="season-select" id="seasonSelect" title="Season — switch, or add a new one">
+      <option value="">Season…</option>
     </select>
     <button class="btn btn-primary btn-sm" onclick="openAddGame()">＋ Game</button>
     <button class="btn btn-ghost btn-sm" onclick="openBulkGames()">⧉ Schedule</button>
@@ -2073,7 +2071,7 @@
   <!-- ── YEAR VIEW ── -->
   <div id="view-year" class="view active">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <p class="section-title" style="margin:0">Annual Plan · 52 Weeks</p>
+      <p class="section-title" id="annualPlanTitle" style="margin:0">Annual Plan</p>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <div class="track-toggle" style="margin-bottom:0" title="Show the starters or reserves plan">
           <button type="button" class="track-btn mini" data-ptrack="starters" onclick="setPlanTrack('starters')">Starters</button>
@@ -2211,7 +2209,7 @@
         <button class="btn btn-ghost btn-sm" onclick="openScLiftsModal()" title="Add / rename / recolor your lift types">Lift types</button>
         <button class="btn btn-ghost btn-sm" onclick="openScStatusModal()" title="Rename / recolor the week load statuses">Statuses</button>
         <button class="btn btn-ghost btn-sm" onclick="jumpToCurrentScWeek()" title="Scroll to the current week">⌖ Current week</button>
-        <button class="btn btn-ghost btn-sm" onclick="toggleScFullYear()" title="Toggle between season window and all 52 weeks">⇄ Full year</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleScFullYear()" title="Toggle between the weeks you have planned and every week of the season">⇄ Full season</button>
         <button class="btn btn-ghost btn-sm" onclick="applyDefaultScPattern()" title="Fill every empty week with a default weekly template you can then tweak">⚙ Default template</button>
       </div>
     </div>
@@ -2307,13 +2305,17 @@
         <div class="settings-section-header">
           <div>
             <div class="settings-section-title">Season</div>
-            <div class="settings-section-sub">Define when the season starts and which week is Week 1</div>
+            <div class="settings-section-sub">Name each season and the dates it runs — switch between them with the selector at the top</div>
           </div>
         </div>
         <div class="form-grid">
           <div class="form-group">
-            <label>Season Start Date</label>
-            <input type="date" id="settingsSeasonStart">
+            <label>Selected season</label>
+            <div id="settingsSeasonSummary" style="font-size:13px;color:var(--text);padding:6px 0;line-height:1.5"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="openSeasonModal('edit')">✎ Edit name / dates</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="openSeasonModal('new')">＋ New season</button>
+            </div>
           </div>
           <div class="form-group">
             <label>Week 1 Starts On</label>
@@ -2324,7 +2326,7 @@
           </div>
         </div>
         <div style="font-size:11px;color:var(--text3);margin-top:6px;font-family:'Anton',sans-serif;letter-spacing:0.5px">
-          Week 1 = the week containing your season start date. All 52 weeks are calculated forward from here.
+          Week 1 = the week containing the season's start date; the last week contains its end date.
         </div>
       </div>
 
@@ -3247,6 +3249,36 @@
 </div>
 
 <!-- ═══ WEEKLY S&C EDITOR MODAL ═══ -->
+<div class="modal-overlay" id="seasonModal">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <div class="modal-title" id="seasonModalTitle">New season</div>
+      <button class="modal-close" onclick="closeModal('seasonModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Season name</label>
+        <input type="text" id="seasonName" placeholder="e.g. 2027">
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Starts</label><input type="date" id="seasonStart" oninput="updateSeasonModalInfo()"></div>
+        <div class="form-group"><label>Ends</label><input type="date" id="seasonEnd" oninput="updateSeasonModalInfo()"></div>
+      </div>
+      <div id="seasonModalInfo" style="font-size:11.5px;color:var(--text2);margin:-2px 0 12px;font-family:'JetBrains Mono',monospace"></div>
+      <label id="seasonCopyPhasesRow" style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text2);cursor:pointer;margin-bottom:8px;font-family:inherit;text-transform:none;letter-spacing:0;line-height:1.45">
+        <input type="checkbox" id="seasonCopyPhases" style="width:auto;margin-top:2px;flex:0 0 auto">
+        <span id="seasonCopyPhasesLabel"></span>
+      </label>
+      <div id="seasonModalNote" style="font-size:11px;color:var(--text3);line-height:1.5"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="seasonDeleteBtn" onclick="deleteSeasonFromModal()" style="margin-right:auto">Delete season</button>
+      <button class="btn btn-ghost" onclick="closeModal('seasonModal')">Cancel</button>
+      <button class="btn btn-primary" id="seasonSaveBtn" onclick="saveSeasonFromModal()">Create season</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="scWeekModal">
   <div class="modal" style="width:560px">
     <div class="modal-header">
@@ -3385,15 +3417,228 @@ function setSyncStatus(status) {
 // ══════════════════════════════════════════════════════
 //  STATE
 // ══════════════════════════════════════════════════════
-// ── DYNAMIC SEASON START ──
+// ── SEASONS ──
+// Each season = { key, label, start, end }. `key` is what season-scoped rows
+// are stored under (week_settings, sc_weeks, week_reviews) and never changes;
+// `label` is the editable name; start/end set the Annual plan's weeks (week 1 =
+// the week containing `start`, the last week = the week containing `end`).
+// Sessions, games, plans and phases are stored by date, so they simply fall
+// into whichever season's range contains them.
+// Saved in app_settings.seasons. Before any season was created, the one season
+// was the legacy global season_start (52 weeks), filed under the key '2025-26'.
+const LEGACY_SEASON_KEY = '2025-26';
+const SEASON_MAX_WEEKS = 60;
 let SEASON_START = new Date('2025-07-01');
+let SEASON_WEEKS = 52;          // number of weeks in the selected season
+
+function mondayOf(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00'), day = d.getDay();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (day === 0 ? -6 : 1 - day), 12);
+}
+function seasonWeekCount(start, end) {
+  if (!start || !end) return 52;
+  const n = Math.round((mondayOf(end) - mondayOf(start)) / (7 * 86400000)) + 1;
+  return Math.max(1, Math.min(SEASON_MAX_WEEKS, n));
+}
+
+function seasonLabelFromStart(start) {
+  const d = new Date((start || '2025-07-01') + 'T12:00:00');
+  const y = d.getFullYear();
+  // Seasons starting Jan–Mar run within one calendar year (MLS / NWSL); later starts span two.
+  return d.getMonth() <= 2 ? String(y) : `${y} / ${String(y + 1).slice(2)}`;
+}
+function getSeasons() {
+  const list = state.settings?.seasons;
+  if (Array.isArray(list) && list.length) {
+    return list.filter(s => s && s.key && s.start).slice().sort((a, b) => a.start.localeCompare(b.start));
+  }
+  const start = state.settings?.season_start || '2025-07-01';
+  return [{ key: LEGACY_SEASON_KEY, label: seasonLabelFromStart(start), start }];
+}
+// Last day (a Sunday) of a season's final week. Legacy seasons without an end run 52 weeks.
+function seasonEndDate(se) {
+  const d = mondayOf(se.start); d.setDate(d.getDate() + seasonWeekCount(se.start, se.end) * 7 - 1);
+  return formatDate(d);
+}
+// The season shown when nothing is selected yet: the one containing today,
+// else the most recent one that has started, else the earliest.
+function defaultSeasonKey() {
+  const seasons = getSeasons(), today = formatDate(new Date());
+  const containing = seasons.filter(s => s.start <= today && today <= seasonEndDate(s)).pop();
+  if (containing) return containing.key;
+  const started = seasons.filter(s => s.start <= today).pop();
+  return (started || seasons[0]).key;
+}
+function activeSeasonKey() {
+  const v = document.getElementById('seasonSelect')?.value;
+  const seasons = getSeasons();
+  return (v && seasons.some(s => s.key === v)) ? v : defaultSeasonKey();
+}
+function activeSeason() { const k = activeSeasonKey(); return getSeasons().find(s => s.key === k) || getSeasons()[0]; }
+function populateSeasonSelect(preferredKey) {
+  const sel = document.getElementById('seasonSelect'); if (!sel) return;
+  const seasons = getSeasons();
+  const keep = preferredKey || sel.value;
+  const key = (keep && seasons.some(s => s.key === keep)) ? keep : defaultSeasonKey();
+  const cur = seasons.find(s => s.key === key);
+  sel.innerHTML = seasons.map(s => `<option value="${escapeAttr(s.key)}">${escapeAttr(s.label || s.key)}</option>`).join('')
+    + (document.body.classList.contains('view-only') ? '' :
+        `<option disabled>──────────</option><option value="__edit">✎ Edit “${escapeAttr(cur?.label || '')}”…</option><option value="__new">＋ New season…</option>`);
+  sel.value = key;
+  sel.dataset.prev = key;
+}
+
+// ── Season create / edit / delete ──
+let seasonModalMode = 'new';    // 'new' | 'edit'
+let seasonModalKey = null;      // key being edited
+function addYearsTo(dateStr, n) { const d = new Date(dateStr + 'T12:00:00'); d.setFullYear(d.getFullYear() + n); return formatDate(d); }
+function shiftDays(dateStr, n) { const d = new Date(dateStr + 'T12:00:00'); d.setDate(d.getDate() + n); return formatDate(d); }
+function nextSeasonLabel(label) {
+  const t = (label || '').trim();
+  let m = /^(\d{4})$/.exec(t); if (m) return String(+m[1] + 1);
+  m = /^(\d{4})\s*\/\s*(\d{2})$/.exec(t); if (m) { const y = +m[1] + 1; return `${y} / ${String(y + 1).slice(2)}`; }
+  return '';
+}
+// Phases of season `se` (by date overlap) — the ones offered for copying.
+function phasesInSeason(se) { const end = se.end || seasonEndDate(se); return getSeasonPhases().filter(p => p.start <= end && p.end >= se.start); }
+function openSeasonModal(mode) {
+  if (document.body.classList.contains('view-only')) return;
+  const seasons = getSeasons(), cur = activeSeason(), latest = seasons[seasons.length - 1];
+  seasonModalMode = mode;
+  let name, start, end;
+  if (mode === 'edit') {
+    seasonModalKey = cur.key; name = cur.label || ''; start = cur.start; end = cur.end || seasonEndDate(cur);
+  } else {
+    seasonModalKey = null;
+    // Same start date a year on, and the same number of weeks as the latest season.
+    name = nextSeasonLabel(latest.label); start = addYearsTo(latest.start, 1);
+    const lastSun = mondayOf(start); lastSun.setDate(lastSun.getDate() + seasonWeekCount(latest.start, latest.end) * 7 - 1);
+    end = formatDate(lastSun);
+  }
+  document.getElementById('seasonModalTitle').textContent = mode === 'edit' ? `Edit season · ${cur.label}` : 'New season';
+  document.getElementById('seasonName').value = name;
+  document.getElementById('seasonStart').value = start;
+  document.getElementById('seasonEnd').value = end;
+  document.getElementById('seasonSaveBtn').textContent = mode === 'edit' ? 'Save season' : 'Create season';
+  document.getElementById('seasonDeleteBtn').style.display = (mode === 'edit' && seasons.length > 1) ? '' : 'none';
+  const nPh = mode === 'new' ? phasesInSeason(latest).length : 0;
+  const row = document.getElementById('seasonCopyPhasesRow');
+  row.style.display = nPh ? 'flex' : 'none';
+  document.getElementById('seasonCopyPhases').checked = nPh > 0;
+  document.getElementById('seasonCopyPhasesLabel').innerHTML =
+    `Copy the ${nPh} season phase${nPh === 1 ? '' : 's'} from <b>${escapeAttr(latest.label)}</b> (Preseason, Regular Season…) onto the same calendar dates in the new season. Adjust them after with ＋ Season Phases.`;
+  document.getElementById('seasonModalNote').innerHTML = mode === 'edit'
+    ? 'Renaming never moves data. Week types, Gym weeks and reviews are saved by <b>week number</b>, so moving the start date shifts which dates each week covers. Sessions, games and plans are saved by date and stay on their dates.'
+    : 'The new season starts as a blank plan; add its fixtures with <b>⧉ Schedule</b>. Sessions, games and plans are saved by date, so your current season stays exactly as it is. Switch between seasons with the selector at the top.';
+  updateSeasonModalInfo();
+  openModal('seasonModal');
+  setTimeout(() => { const n = document.getElementById('seasonName'); if (n) { n.focus(); n.select(); } }, 50);
+}
+function updateSeasonModalInfo() {
+  const start = document.getElementById('seasonStart').value, end = document.getElementById('seasonEnd').value;
+  const el = document.getElementById('seasonModalInfo');
+  if (!start || !end) { el.textContent = ''; return; }
+  if (end < start) { el.innerHTML = '<span style="color:var(--game)">The end date is before the start date.</span>'; return; }
+  const n = Math.round((mondayOf(end) - mondayOf(start)) / (7 * 86400000)) + 1;
+  const f = d => d.toLocaleDateString('en', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  const lastSun = mondayOf(end); lastSun.setDate(lastSun.getDate() + 6);
+  el.innerHTML = n > SEASON_MAX_WEEKS
+    ? `<span style="color:var(--game)">${n} weeks — a season can be at most ${SEASON_MAX_WEEKS}.</span>`
+    : `${n} weeks · week 1 = ${f(mondayOf(start))} → last week ends ${f(lastSun)}`;
+}
+function uniqueSeasonKey(name, seasons) {
+  const base = (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'season';
+  const taken = new Set(seasons.map(s => s.key).concat(['__new', '__edit']));
+  let k = base, i = 2; while (taken.has(k)) k = `${base}-${i++}`;
+  return k;
+}
+async function saveSeasonsSettings(payload) {
+  payload.updated_at = new Date().toISOString();
+  setSyncStatus('syncing');
+  const res = state.settings?.id
+    ? await sb.from('app_settings').update(payload).eq('id', state.settings.id).select().single()
+    : await sb.from('app_settings').upsert(payload).select().single();
+  setSyncStatus(res.error ? 'error' : 'ok');
+  if (res.error) { alert('Save failed: ' + res.error.message); return false; }
+  state.settings = res.data;
+  return true;
+}
+async function saveSeasonFromModal() {
+  const name = document.getElementById('seasonName').value.trim();
+  const start = document.getElementById('seasonStart').value, end = document.getElementById('seasonEnd').value;
+  if (!name) { alert('Give the season a name.'); return; }
+  if (!start || !end) { alert('Choose a start and an end date.'); return; }
+  if (end < start) { alert('The season has to end after it starts.'); return; }
+  const n = Math.round((mondayOf(end) - mondayOf(start)) / (7 * 86400000)) + 1;
+  if (n > SEASON_MAX_WEEKS) { alert(`A season can be at most ${SEASON_MAX_WEEKS} weeks — this range is ${n}.`); return; }
+  // Work on a full copy; give legacy seasons an explicit end so the list is self-describing.
+  const seasons = getSeasons().map(s => ({ ...s, end: s.end || seasonEndDate(s) }));
+  const latest = seasons[seasons.length - 1];
+  const others = seasons.filter(s => s.key !== seasonModalKey);
+  if (others.some(s => (s.label || '').trim().toLowerCase() === name.toLowerCase())) { alert('Another season already has that name.'); return; }
+  const overlap = others.filter(s => start <= s.end && end >= s.start);
+  if (overlap.length && !confirm(`These dates overlap ${overlap.map(s => s.label).join(', ')}. Days in the overlap will appear in both seasons. Continue?`)) return;
+  const payload = {};
+  let key;
+  if (seasonModalMode === 'edit') {
+    key = seasonModalKey;
+    Object.assign(seasons.find(s => s.key === key), { label: name, start, end });
+  } else {
+    key = uniqueSeasonKey(name, seasons);
+    if (document.getElementById('seasonCopyPhases').checked) {
+      // Same calendar dates, moved by whole years (falls back to a day shift if the seasons share a year).
+      const days = Math.round((new Date(start + 'T12:00:00') - new Date(latest.start + 'T12:00:00')) / 86400000);
+      const years = Math.round(days / 365.25);
+      const mv = d => years ? addYearsTo(d, years) : shiftDays(d, days);
+      const copied = phasesInSeason(latest).map(p => ({ ...p, start: mv(p.start), end: mv(p.end) }));
+      payload.season_phases = getSeasonPhases().concat(copied).sort((a, b) => a.start.localeCompare(b.start));
+    }
+    seasons.push({ key, label: name, start, end });
+  }
+  payload.seasons = seasons.sort((a, b) => a.start.localeCompare(b.start));
+  if (!(await saveSeasonsSettings(payload))) return;
+  closeModal('seasonModal');
+  await switchSeason(key);
+}
+async function deleteSeasonFromModal() {
+  const seasons = getSeasons();
+  const se = seasons.find(s => s.key === seasonModalKey);
+  if (!se || seasons.length <= 1) return;
+  if (!confirm(`Remove the season "${se.label}" from the list?\n\nIts week types, Gym weeks and reviews will no longer be shown. Sessions, games, session plans and phases are saved by date and are not deleted.`)) return;
+  const rest = seasons.filter(s => s.key !== se.key).map(s => ({ ...s, end: s.end || seasonEndDate(s) }));
+  if (!(await saveSeasonsSettings({ seasons: rest }))) return;
+  closeModal('seasonModal');
+  const sel = document.getElementById('seasonSelect'); if (sel) sel.value = '';
+  await switchSeason(defaultSeasonKey());
+}
+// Make `key` the selected season: recompute weeks, reload its week-keyed data, redraw.
+async function switchSeason(key) {
+  populateSeasonSelect(key);
+  applySeasonStart();
+  reviewCurrentWeek = null;
+  const se = activeSeason(), today = formatDate(new Date());
+  const anchor = new Date(((today >= se.start && today <= seasonEndDate(se)) ? today : se.start) + 'T12:00:00');
+  currentMonth = anchor.getMonth(); currentMonthYear = anchor.getFullYear();
+  if (currentUser) { try { await loadAllData(); } catch (e) { console.error('Season switch reload failed:', e); } }
+  applySeasonStart();
+  const v = document.querySelector('.view.active');
+  switchTab(v ? v.id.replace('view-', '') : 'year');
+}
 
 function applySeasonStart() {
-  const s = state.settings;
-  const dateStr = s?.season_start || '2025-07-01';
-  SEASON_START = new Date(dateStr + 'T12:00:00');
-  // Re-calc current week
-  currentWeek = getCurrentWeekNum();
+  const se = activeSeason();
+  SEASON_START = new Date((se?.start || state.settings?.season_start || '2025-07-01') + 'T12:00:00');
+  SEASON_WEEKS = se ? seasonWeekCount(se.start, se.end) : 52;
+  // Current week, clamped into the season (a future season opens on week 1, a past one on its last week).
+  currentWeek = Math.min(SEASON_WEEKS, Math.max(1, getCurrentWeekNum()));
+}
+// Week number of a date within the selected season, or null if it falls outside it.
+function seasonWeekOf(dateStr) {
+  if (!dateStr) return null;
+  const w1 = formatDate(getWeekStart(1));
+  const last = new Date(getWeekStart(SEASON_WEEKS)); last.setDate(last.getDate() + 6);
+  if (dateStr < w1 || dateStr > formatDate(last)) return null;
+  return dateToWeekNum(dateStr);
 }
 const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 // Per-day travel: how the squad moves that day. Presence of an entry = travelling.
@@ -3451,7 +3696,6 @@ let chipSelections = {};
 async function loadAllData() {
   setSyncStatus('syncing');
   const uid = currentUser.id;
-  const season = document.getElementById('seasonSelect')?.value || '2025-26';
 
   // Per-query timeout so a single hung request can't block the rest
   const withTimeout = (promise, label, ms = 25000) =>
@@ -3460,17 +3704,25 @@ async function loadAllData() {
       new Promise((_, rej) => setTimeout(() => rej(new Error(`${label} timeout`)), ms))
     ]);
 
+  // Settings first: they hold the season list, and the selected season decides
+  // which week-keyed rows (week settings, S&C weeks) to load below.
+  const [settingsR] = await Promise.allSettled([
+    withTimeout(sb.from('app_settings').select('*').order('updated_at', { ascending: false }).limit(1).maybeSingle(), 'app_settings'),
+  ]);
+  if (settingsR.status === 'fulfilled' && !settingsR.value.error) state.settings = settingsR.value.data || null;
+  populateSeasonSelect();
+  const season = activeSeasonKey();
+
   // allSettled → each query independent. Failures don't wipe successful ones.
   const results = await Promise.allSettled([
     withTimeout(sb.from('sessions').select('*').eq('user_id', uid),                                'sessions'),
     withTimeout(sb.from('games').select('*').eq('user_id', uid),                                   'games'),
     withTimeout(sb.from('week_settings').select('*').eq('user_id', uid).eq('season', season),      'week_settings'),
     withTimeout(sb.from('drills').select('*').order('created_at', { ascending: false }),           'drills'),
-    withTimeout(sb.from('app_settings').select('*').order('updated_at', { ascending: false }).limit(1).maybeSingle(), 'app_settings'),
     withTimeout(sb.from('sc_weeks').select('*').eq('user_id', uid).eq('season', season),            'sc_weeks'),
   ]);
 
-  const [sessR, gameR, wsR, drillR, settingsR, scR] = results;
+  const [sessR, gameR, wsR, drillR, scR] = results;
   let anyFailed = false;
 
   // S&C weekly plan — { [weekNum]: { status, days:{Mon:lift,…}, dbId } } (non-fatal)
@@ -3803,7 +4055,7 @@ async function deleteGameDB(id) {
 }
 async function saveWeekSettingsDB(weekNum, wsObj) {
   setSyncStatus('syncing');
-  const season = document.getElementById('seasonSelect')?.value || '2025-26';
+  const season = activeSeasonKey();
   const row = {
     user_id:   currentUser.id,
     week_num:  weekNum,
@@ -3863,7 +4115,7 @@ function dateToWeekNum(dateStr) {
   const w1 = getWeekStart(1); // Monday of week 1
   const w1Mon = new Date(w1.getFullYear(), w1.getMonth(), w1.getDate(), 12);
   const diffWeeks = Math.round((dMon - w1Mon) / (7 * 86400000));
-  return Math.max(1, Math.min(52, diffWeeks + 1));
+  return Math.max(1, Math.min(SEASON_WEEKS, diffWeeks + 1));
 }
 function formatDate(d) {
   // Use local date parts — avoids UTC midnight timezone shift
@@ -3969,6 +4221,9 @@ function switchTab(tab) {
 function renderYear() {
   const container = document.getElementById('yearGrid');
   container.innerHTML = '';
+  const apTitle = document.getElementById('annualPlanTitle');
+  if (apTitle) { const se = activeSeason(); const md = d => new Date(d + 'T12:00:00').toLocaleDateString('en', { month:'short', day:'numeric', year:'numeric' });
+    apTitle.textContent = `Annual Plan · ${se ? (se.label || se.key) : ''} · ${SEASON_WEEKS} Weeks${se ? ' · ' + md(se.start) + ' – ' + md(se.end || seasonEndDate(se)) : ''}`; }
   syncTrackToggles();
 
   // ── DIAGNOSTIC: log game date range vs season window range
@@ -3976,11 +4231,11 @@ function renderYear() {
   if (state.games?.length) {
     const gameDates = state.games.map(g => g.date).filter(Boolean).sort();
     const week1 = formatDate(getWeekStart(1));
-    const week52end = new Date(getWeekStart(52));
+    const week52end = new Date(getWeekStart(SEASON_WEEKS));
     week52end.setDate(week52end.getDate() + 6);
     const seasonEnd = formatDate(week52end);
     console.log(`[YearView] ${state.games.length} games · range ${gameDates[0]} → ${gameDates[gameDates.length-1]}`);
-    console.log(`[YearView] Season window: ${week1} → ${seasonEnd} (Season start: ${state.settings?.season_start || 'default'})`);
+    console.log(`[YearView] Season window: ${week1} → ${seasonEnd} (Season start: ${formatDate(SEASON_START)}, ${SEASON_WEEKS} weeks)`);
     const inWindow = gameDates.filter(d => d >= week1 && d <= seasonEnd).length;
     console.log(`[YearView] Games inside window: ${inWindow} / ${gameDates.length}`);
     if (inWindow === 0 && gameDates.length > 0) {
@@ -3990,7 +4245,7 @@ function renderYear() {
 
   // Build week→month map
   const weekMonths = [];
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const d = getWeekStart(w);
     weekMonths.push(d.getMonth());
   }
@@ -4012,7 +4267,7 @@ function renderYear() {
   grid.style.cssText = 'overflow-x:auto;padding-bottom:8px;';
 
   const table = document.createElement('div');
-  table.style.cssText = 'display:grid;grid-template-columns:70px repeat(52,minmax(14px,1fr));gap:2px;min-width:900px;';
+  table.style.cssText = 'display:grid;grid-template-columns:70px repeat(' + SEASON_WEEKS + ',minmax(14px,1fr));gap:2px;min-width:900px;';
 
   // Row 1: labels col + month cells spanning multiple weeks
   const monthLabelRow = buildMonthLabelRow(weekMonths);
@@ -4025,7 +4280,7 @@ function renderYear() {
   wLabel.className = 'year-label';
   wLabel.textContent = 'WK';
   weekNumRow.appendChild(wLabel);
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const cell = document.createElement('div');
     cell.className = 'year-week-num';
     cell.textContent = w;
@@ -4052,7 +4307,7 @@ function renderYear() {
   const phaseAt = [];
   for (let di = 0; di < 7; di++) {
     phaseAt[di] = [];
-    for (let w = 1; w <= 52; w++) {
+    for (let w = 1; w <= SEASON_WEEKS; w++) {
       const d = new Date(getWeekStart(w)); d.setDate(d.getDate() + di);
       phaseAt[di][w] = phaseForDate(formatDate(d));
     }
@@ -4069,7 +4324,7 @@ function renderYear() {
     lbl.textContent = dayName;
     row.appendChild(lbl);
 
-    for (let w = 1; w <= 52; w++) {
+    for (let w = 1; w <= SEASON_WEEKS; w++) {
       const weekStart = getWeekStart(w);
       const cellDate = new Date(weekStart);
       cellDate.setDate(cellDate.getDate() + di);
@@ -4159,12 +4414,12 @@ function renderYear() {
   phaseBand.style.cssText = 'display:flex;gap:2px;cursor:pointer;';
   phaseBand.onclick = openSeasonPhases;
   const weekPhases = [];
-  for (let w = 1; w <= 52; w++) weekPhases.push(phaseForDate(formatDate(getWeekStart(w))));
+  for (let w = 1; w <= SEASON_WEEKS; w++) weekPhases.push(phaseForDate(formatDate(getWeekStart(w))));
   let pwi = 0;
-  while (pwi < 52) {
+  while (pwi < SEASON_WEEKS) {
     const p = weekPhases[pwi];
     const key = p ? p.name + '|' + p.start : '';
-    let pwj = pwi; while (pwj + 1 < 52 && ((weekPhases[pwj + 1] ? weekPhases[pwj + 1].name + '|' + weekPhases[pwj + 1].start : '') === key)) pwj++;
+    let pwj = pwi; while (pwj + 1 < SEASON_WEEKS && ((weekPhases[pwj + 1] ? weekPhases[pwj + 1].name + '|' + weekPhases[pwj + 1].start : '') === key)) pwj++;
     const span = pwj - pwi + 1;
     const seg = document.createElement('div');
     seg.style.cssText = `flex:${span} 1 0;min-width:0;height:18px;border-radius:3px;background:${p ? p.color : 'var(--surface2)'};display:flex;align-items:center;justify-content:center;overflow:hidden;`;
@@ -4191,15 +4446,15 @@ function renderYear() {
   intlBand.style.cssText = 'display:flex;gap:2px;cursor:pointer;';
   intlBand.onclick = openSeasonPhases;
   const weekWin = [];
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const ws = getWeekStart(w); const we = new Date(ws); we.setDate(we.getDate() + 6);
     weekWin.push(getIntlWindows().find(x => x.start && x.end && x.start <= formatDate(we) && x.end >= formatDate(ws)) || null);
   }
   let iw2 = 0;
-  while (iw2 < 52) {
+  while (iw2 < SEASON_WEEKS) {
     const win = weekWin[iw2];
     const key = win ? win.start + '|' + win.end : '';
-    let jw = iw2; while (jw + 1 < 52 && ((weekWin[jw + 1] ? weekWin[jw + 1].start + '|' + weekWin[jw + 1].end : '') === key)) jw++;
+    let jw = iw2; while (jw + 1 < SEASON_WEEKS && ((weekWin[jw + 1] ? weekWin[jw + 1].start + '|' + weekWin[jw + 1].end : '') === key)) jw++;
     const span = jw - iw2 + 1;
     const seg = document.createElement('div');
     seg.style.cssText = `flex:${span} 1 0;min-width:0;height:16px;border-radius:3px;background:${win ? INTL_COLOR : 'var(--surface2)'};display:flex;align-items:center;justify-content:center;overflow:hidden;`;
@@ -4213,7 +4468,7 @@ function renderYear() {
 
   // ── Gym Phase row ──
   const gymRow = document.createElement('div');
-  gymRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(52,minmax(14px,1fr));gap:2px;min-width:900px;margin-top:4px;';
+  gymRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(' + SEASON_WEEKS + ',minmax(14px,1fr));gap:2px;min-width:900px;margin-top:4px;';
 
   const gymLbl = document.createElement('div');
   gymLbl.className = 'year-label';
@@ -4221,7 +4476,7 @@ function renderYear() {
   gymLbl.style.fontSize = '9px';
   gymRow.appendChild(gymLbl);
 
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const ws = state.weekSettings[w] || {};
     const phase = ws.gymPhase || '';
     const color = phase ? getGymPhaseColorFromSettings(phase) : 'var(--surface2)';
@@ -4235,13 +4490,13 @@ function renderYear() {
 
   // ── S&C load-status row (Load / Maintain / Deload) ──
   const scRow = document.createElement('div');
-  scRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(52,minmax(14px,1fr));gap:2px;min-width:900px;margin-top:2px;';
+  scRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(' + SEASON_WEEKS + ',minmax(14px,1fr));gap:2px;min-width:900px;margin-top:2px;';
   const scLbl = document.createElement('div');
   scLbl.className = 'year-label';
   scLbl.textContent = 'S&C';
   scLbl.style.fontSize = '9px';
   scRow.appendChild(scLbl);
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const wk = state.scWeeks[w];
     const st = statusCfg(wk?.status);
     const cell = document.createElement('div');
@@ -4260,7 +4515,7 @@ function renderYear() {
 
   // ── Activation dots row ──
   const actRow = document.createElement('div');
-  actRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(52,minmax(14px,1fr));gap:2px;min-width:900px;margin-top:2px;';
+  actRow.style.cssText = 'display:grid;grid-template-columns:70px repeat(' + SEASON_WEEKS + ',minmax(14px,1fr));gap:2px;min-width:900px;margin-top:2px;';
 
   const actLbl = document.createElement('div');
   actLbl.className = 'year-label';
@@ -4268,7 +4523,7 @@ function renderYear() {
   actLbl.style.fontSize = '9px';
   actRow.appendChild(actLbl);
 
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const weekStart = getWeekStart(w);
     let hasActivation = false;
     let actThemes = [];
@@ -4716,7 +4971,7 @@ function renderMonth() {
     const isCurrentMonth = d.getMonth() === currentMonth;
     const isGame = state.games.some(g => g.date === dateStr);
     const sessions = state.sessions.filter(s => s.date === dateStr);
-    const weekNum = dateToWeekNum(dateStr);
+    const weekNum = seasonWeekOf(dateStr);   // null outside the selected season
 
     const cell = document.createElement('div');
     cell.className = 'month-day'
@@ -4751,7 +5006,7 @@ function renderMonth() {
         <div style="display:flex;align-items:center;gap:5px"><div class="month-day-num">${d.getDate()}</div>${monthMdTag}</div>
         <div style="display:flex;align-items:center;gap:4px">
           ${scStatus ? `<span title="S&C week: ${scStatus.label}" style="width:8px;height:8px;border-radius:50%;background:${scStatus.color};display:inline-block"></span>` : ''}
-          <div class="week-badge">W${weekNum}</div>
+          ${weekNum ? `<div class="week-badge">W${weekNum}</div>` : ''}
         </div>
       </div>
       <div class="month-day-body">
@@ -5056,7 +5311,7 @@ function fmtNum(n) {
 }
 
 function prevWeek() { currentWeek = Math.max(1, currentWeek - 1); renderWeek(); }
-function nextWeek() { currentWeek = Math.min(52, currentWeek + 1); renderWeek(); }
+function nextWeek() { currentWeek = Math.min(SEASON_WEEKS, currentWeek + 1); renderWeek(); }
 
 // ══════════════════════════════════════════════════════
 //  WEEK → PDF EXPORT  (Micro Cycle Loading Patterns one-pager)
@@ -5318,7 +5573,7 @@ function exportMonthPDF() {
     const sessions = state.sessions.filter(s => s.date === dateStr);
     const game = state.games.find(g => g.date === dateStr) || null;
     const primary = sessions[0] || null;
-    const weekNum = dateToWeekNum(dateStr);
+    const weekNum = seasonWeekOf(dateStr);
     const dayName = DAYS[(d.getDay() + 6) % 7];
 
     // Gym (ACT/GYM) lifts for the day.
@@ -6338,12 +6593,12 @@ function openDayPanel(dateStr) {
   selectedDayDate = dateStr;
 
   const panel = document.getElementById('dayPanel');
-  const weekNum = dateToWeekNum(dateStr);
-  const ws = state.weekSettings[weekNum] || {};
+  const weekNum = seasonWeekOf(dateStr);
+  const ws = (weekNum && state.weekSettings[weekNum]) || {};
 
   document.getElementById('dayPanelTitle').textContent = formatDisplay(dateStr);
   document.getElementById('dayPanelWeek').textContent =
-    `Week ${weekNum}${ws.type ? ' · ' + ws.type : ''}${ws.gymPhase ? ' · ' + ws.gymPhase : ''}`;
+    `${weekNum ? 'Week ' + weekNum : 'Outside this season'}${ws.type ? ' · ' + ws.type : ''}${ws.gymPhase ? ' · ' + ws.gymPhase : ''}`;
 
   const sessions = state.sessions.filter(s => s.date === dateStr);
   const game = state.games.find(g => g.date === dateStr);
@@ -7586,7 +7841,11 @@ function getGymPhaseColorFromSettings(phaseName) {
 function renderSettings() {
   // Season settings
   const s = state.settings;
-  document.getElementById('settingsSeasonStart').value = s?.season_start || '2025-07-01';
+  const se = activeSeason();
+  const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('en', { day:'numeric', month:'short', year:'numeric' });
+  document.getElementById('settingsSeasonSummary').innerHTML = se
+    ? `<b>${escapeAttr(se.label || se.key)}</b> · ${fmtD(se.start)} → ${fmtD(se.end || seasonEndDate(se))} · ${seasonWeekCount(se.start, se.end)} weeks`
+    : '—';
   document.getElementById('settingsWeek1Day').value    = s?.week1_day    || 'monday';
 
   // Team / ELO settings
@@ -7772,7 +8031,6 @@ function renderSettingsPreview() {
 async function saveSettings() {
   const sessionTypes = readSettingsRows('sessionTypes');
   const gymPhases    = readSettingsRows('gymPhases');
-  const seasonStart  = document.getElementById('settingsSeasonStart').value || '2025-07-01';
   const week1Day     = document.getElementById('settingsWeek1Day').value    || 'monday';
   const teamName     = document.getElementById('settingsTeamName')?.value || 'My Team';
   const teamElo      = parseInt(document.getElementById('settingsTeamElo')?.value) || 1500;
@@ -7780,7 +8038,6 @@ async function saveSettings() {
   const payload = {
     session_types: sessionTypes,
     gym_phases:    gymPhases,
-    season_start:  seasonStart,
     week1_day:     week1Day,
     team_name:     teamName,
     team_elo:      teamElo,
@@ -9274,7 +9531,8 @@ async function loadWeekReviews() {
   try {
     const { data, error } = await sb.from('week_reviews')
       .select('*')
-      .eq('user_id', currentUser.id);
+      .eq('user_id', currentUser.id)
+      .eq('season', activeSeasonKey());
     if (error) throw error;
     state.weekReviews = {};
     (data || []).forEach(r => {
@@ -9310,7 +9568,7 @@ function reviewPrevWeek() {
 }
 function reviewNextWeek() {
   if (reviewCurrentWeek == null) return;
-  reviewCurrentWeek = Math.min(52, reviewCurrentWeek + 1);
+  reviewCurrentWeek = Math.min(SEASON_WEEKS, reviewCurrentWeek + 1);
   renderWeekReview();
 }
 
@@ -9865,7 +10123,7 @@ function monthWeekNums() {
   const weeks = new Set();
   const daysInMonth = new Date(currentMonthYear, currentMonth + 1, 0).getDate();
   for (let d = 1; d <= daysInMonth; d++) {
-    weeks.add(dateToWeekNum(formatDate(new Date(currentMonthYear, currentMonth, d))));
+    const wk = seasonWeekOf(formatDate(new Date(currentMonthYear, currentMonth, d))); if (wk) weeks.add(wk);
   }
   return [...weeks];
 }
@@ -10327,7 +10585,7 @@ async function saveCurrentReview() {
   const row = {
     user_id:         currentUser.id,
     week_num:        w,
-    season:          state.settings?.season_label || '2025-26',
+    season:          activeSeasonKey(),
     training_recap:  document.getElementById('rRecap').value,
     game_recap:      document.getElementById('rGame').value,
     scoring:         document.getElementById('rScoring').value,
@@ -10365,7 +10623,7 @@ async function saveCurrentAwards() {
   const row = {
     user_id:  currentUser.id,
     week_num: w,
-    season:   state.settings?.season_label || '2025-26',
+    season:   activeSeasonKey(),
     awards,
     updated_at: new Date().toISOString(),
   };
@@ -10767,7 +11025,7 @@ function dayEntriesFor(v, track) { const ord = { pre: 0, post: 1 }; return dayEn
 function dayEntries(v) { return dayEntriesFor(v, 'starters'); }
 function dayPhase(v, phase) { return dayEntries(v).find(e => e.phase === phase) || null; }
 
-function currentSeasonSC() { return document.getElementById('seasonSelect')?.value || '2025-26'; }
+function currentSeasonSC() { return activeSeasonKey(); }
 function scWeekToDB(weekNum, w) { return { user_id: currentUser.id, season: currentSeasonSC(), week_num: weekNum, status: w.status || null, days: w.days || {}, testing: w.testing || {}, player_status: w.playerStatus || {}, updated_at: new Date().toISOString() }; }
 async function saveScWeekDB(weekNum, w) {
   setSyncStatus('syncing');
@@ -10794,10 +11052,10 @@ let scShowFullYear = false;
 // S&C plan, so the planner shows the real season rather than all 52 weeks.
 function scSeasonRange() {
   const weeks = new Set();
-  (state.games || []).forEach(g => { const w = dateToWeekNum(g.date); if (w) weeks.add(w); });
-  (state.sessions || []).forEach(s => { const w = dateToWeekNum(s.date); if (w) weeks.add(w); });
+  (state.games || []).forEach(g => { const w = seasonWeekOf(g.date); if (w) weeks.add(w); });
+  (state.sessions || []).forEach(s => { const w = seasonWeekOf(s.date); if (w) weeks.add(w); });
   Object.keys(state.scWeeks || {}).forEach(w => weeks.add(Number(w)));
-  if (!weeks.size) return [1, 52];
+  if (!weeks.size) return [1, SEASON_WEEKS];
   return [Math.min(...weeks), Math.max(...weeks)];
 }
 
@@ -10807,7 +11065,7 @@ function renderScWeekPlanner() {
   const host = document.getElementById('scAnnualMap');
   if (!host) return;
   const curWk = getCurrentWeekNum();
-  const [lo, hi] = scShowFullYear ? [1, 52] : scSeasonRange();
+  const [lo, hi] = scShowFullYear ? [1, SEASON_WEEKS] : scSeasonRange();
   const dayHead = DAYS.map(dn => `<div style="flex:1;text-align:center;font-family:'Anton',sans-serif;font-size:9px;letter-spacing:1px;color:var(--text3)">${dn}</div>`).join('');
 
   let rows = '';
@@ -10881,7 +11139,7 @@ function renderScWeekPlanner() {
 function toggleScFullYear() { scShowFullYear = !scShowFullYear; renderScWeekPlanner(); }
 function jumpToCurrentScWeek() {
   const w = getCurrentWeekNum();
-  const [lo, hi] = scShowFullYear ? [1, 52] : scSeasonRange();
+  const [lo, hi] = scShowFullYear ? [1, SEASON_WEEKS] : scSeasonRange();
   if (w < lo || w > hi) { scShowFullYear = true; renderScWeekPlanner(); }
   const row = document.getElementById(`scwk-row-${w}`);
   if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -11158,7 +11416,7 @@ async function applyDefaultScPattern() {
     Sun: [{ phase: 'post', lift: 'regen',  load: '' }],
   };
   const toSave = [];
-  for (let w = 1; w <= 52; w++) {
+  for (let w = 1; w <= SEASON_WEEKS; w++) {
     const ex = state.scWeeks[w];
     if (ex && (ex.status || Object.values(ex.days || {}).some(Boolean))) continue;
     state.scWeeks[w] = { status: 'maintain', days: JSON.parse(JSON.stringify(def)) };
@@ -13022,9 +13280,16 @@ if (VIEW_MODE) {
   }
 })();
 
-// Season change reloads data
-document.getElementById('seasonSelect').addEventListener('change', async () => {
-  if (currentUser) { await loadAllData(); renderWeek(); renderMonth(); }
+// Season selector: switch seasons, or open the new / edit season form.
+document.getElementById('seasonSelect').addEventListener('change', async (e) => {
+  const sel = e.target, v = sel.value;
+  if (v === '__new' || v === '__edit') {
+    sel.value = sel.dataset.prev || activeSeasonKey();   // never leave a pseudo-option selected
+    openSeasonModal(v === '__new' ? 'new' : 'edit');
+    return;
+  }
+  sel.dataset.prev = v;
+  await switchSeason(v);
 });
 </script>
 </body>
